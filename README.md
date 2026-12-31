@@ -122,6 +122,11 @@ GCP 側の作業は不要です。デプロイ用サービスアカウントは�
   フクロウの下の入力欄に質問を書いて手を止めると、用意した質問のどれに当たるかを Jev が判定し、
   用意した答えを返します。kanabun で書いてあり、ビルド結果をコミットしています。
   詳細は [`jev-bitcoin/README.md`](jev-bitcoin/README.md)。
+- https://ocknamo.github.io/sandbox/hitsuji/ — ひつじの毛刈り
+  （[`docs/hitsuji/`](docs/hitsuji)、ソースは [`hitsuji-2027`](hitsuji-2027)）。
+  2027 年の干支のゲームです。毛を刈ってためて、工場を大きくします。
+  kanabun と WebGL2 で書いてあり、ビルド結果をコミットしています。
+  詳細は [`hitsuji-2027/README.md`](hitsuji-2027/README.md)（ネタバレは折りたたんであります）。
 - https://ocknamo.github.io/sandbox/jev.html — Nostr の「おすすめタイムライン」
   （[`docs/jev.html`](docs/jev.html)）。リレーから流れてくる投稿を Jev に判定させ、
   しきい値・言語・トピックのフィルタをブラウザ側で適用します（日本語 / 英語表示）。詳細は

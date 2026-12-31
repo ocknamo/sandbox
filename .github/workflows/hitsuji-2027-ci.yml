@@ -1,0 +1,76 @@
+name: hitsuji-2027 CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'hitsuji-2027/**'
+      # The job checks the committed bundle against the source.
+      - 'docs/hitsuji/**'
+      - '.github/workflows/hitsuji-2027-ci.yml'
+  push:
+    paths:
+      - 'hitsuji-2027/**'
+      # The job checks the committed bundle against the source.
+      - 'docs/hitsuji/**'
+      - '.github/workflows/hitsuji-2027-ci.yml'
+
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web build
+    # A pull request from a branch of this repository was already checked by
+    # the push that updated it. Pull requests from forks still run.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    # An install and a bundle; well under a minute.
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: hitsuji-2027
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pinned, not latest: the bundle is committed, and Bun's output — down
+      # to the content hash in the chunk's filename — changes between Bun
+      # versions. The pin is what lets the rebuild below be a comparison
+      # rather than a coin toss.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: hitsuji-2027/.bun-version
+
+      - name: bun install
+        run: bun install --frozen-lockfile
+
+      - name: typecheck
+        run: bunx tsc --noEmit
+
+      # GitHub Pages serves docs/ straight from the branch, so the bundle is
+      # committed rather than built on the way out. Rebuilding it here is what
+      # keeps the committed files honest: the build is reproducible, so a
+      # difference means somebody changed the source without rebuilding.
+      - name: build
+        run: bun run build
+
+      - name: The committed bundle matches the source
+        working-directory: .
+        run: |
+          changed=$(git status --porcelain -- docs/hitsuji)
+          if [ -n "$changed" ]; then
+            {
+              echo '`docs/hitsuji` is out of date. In `hitsuji-2027`, run'
+              echo '`bun run build` with the Bun version in `.bun-version`,'
+              echo 'and commit the result.'
+              echo
+              echo '```text'
+              echo "$changed"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "$changed"
+            exit 1
+          fi
