@@ -4,7 +4,7 @@
  * Nothing is ever explained. The one hint is `S.itch`: what a stuck player
  * ought to shear starts to fidget after a while.
  */
-import { board, button, clock, cloud, line, note, scenery } from "./parts";
+import { board, button, clock, cloud, line, note, pole, scenery } from "./parts";
 import { Piece } from "./piece";
 import { Sheep } from "./sheep";
 import { baa, dirge, fanfare, pop } from "./sound";
@@ -222,7 +222,8 @@ const stages: (() => void)[] = [
     const [x, y] = centre();
     blade.fluff = 0;
     blade.life = 1;
-    const sheep = new Sheep(x - 14, y, 1, [], { barber: true, stay: true });
+    pole(x - 158, y + 34);
+    const sheep = new Sheep(x - 32, y, 1, [], { barber: true, stay: true });
     const cry = () => {
       if (S.mode !== "play") return;
       sheep.cry(1, 1.05);

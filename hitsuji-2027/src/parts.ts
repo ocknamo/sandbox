@@ -103,6 +103,32 @@ export function cloud(x: number, y: number, s: number, onpop?: () => void) {
   });
 }
 
+/** A barber's pole. */
+export function pole(x: number, y: number) {
+  const w = 46;
+  const h = 190;
+  return add({
+    id: "pole", x: x - w / 2, y: y - h / 2, w, h, cell: 5, nap: 0.12, len: 4, pop: 0.55,
+    draw(c) {
+      c.fillStyle = "#8d97a6";
+      for (const at of [0, h - 26]) slab(c, 0, at, w, 26, 8);
+      c.beginPath();
+      c.rect(5, 24, w - 10, h - 48);
+      c.clip();
+      c.fillStyle = CREAM;
+      c.fillRect(0, 0, w, h);
+      c.lineWidth = 13;
+      for (let i = -1; i < 8; i++) {
+        c.strokeStyle = i % 2 ? "#d3312b" : "#2f63a8";
+        c.beginPath();
+        c.moveTo(-6, i * 27 + 40);
+        c.lineTo(w + 6, i * 27);
+        c.stroke();
+      }
+    },
+  });
+}
+
 /** An alarm clock. `S.time` is what it shows; without it there is no time limit. */
 export function clock(x: number, y: number, sec: number) {
   const r = 41;

@@ -2,7 +2,7 @@
 import { Piece } from "./piece";
 import { baa } from "./sound";
 import { patch, save } from "./state";
-import { CREAM, R, S, TAU, rnd, say, type Ctx, type Sprite } from "./world";
+import { CREAM, R, S, TAU, blade, clamp, rnd, say, type Ctx, type Sprite } from "./world";
 
 export const oval = (c: Ctx, x: number, y: number, a: number, b: number, rot = 0) => {
   c.beginPath();
@@ -85,7 +85,7 @@ export interface SheepOpts {
   roam?: number;
   air?: boolean;
   sleepy?: boolean;
-  /** Holds a clipper of its own. */
+  /** Up on two legs in an apron, with a clipper of its own. */
   barber?: boolean;
 }
 
@@ -106,7 +106,7 @@ export class Sheep {
   constructor(x: number, y: number, readonly s: number, layers: number[], o: SheepOpts = {}) {
     this.at = { x, y };
     this.o = o;
-    this.body = new Puppet(360, 420, s, 0.09);
+    this.body = new Puppet(o.barber ? 520 : 360, 460, s, 0.09);
     this.face = new Puppet(130, 110, s, 0.07);
     S.list.push(this);
     for (const n of layers) this.grow(n);
@@ -114,9 +114,25 @@ export class Sheep {
   }
 
   get bald() { return this.wools.every((w) => w.dead); }
-  headAt(): [number, number] { return [this.at.x - 122 * this.s, this.at.y - this.hop - 34 * this.s]; }
-  handAt(): [number, number] { return [this.at.x + 118 * this.s, this.at.y - this.hop - 122 * this.s + Math.sin(S.t * 5) * 8]; }
-  hit(x: number, y: number) { return Math.hypot((x - this.at.x) / 98, (y - this.at.y) / 64) < this.s; }
+  headAt(): [number, number] {
+    const { at, s, hop } = this;
+    return this.o.barber ? [at.x, at.y - hop - 112 * s] : [at.x - 122 * s, at.y - hop - 34 * s];
+  }
+  /** Where the barber's clipper is. It reaches for yours when you come close. */
+  handAt(): [number, number] {
+    const x = this.at.x + 104 * this.s;
+    const y = this.at.y - this.hop - 78 * this.s + Math.sin(S.t * 5) * 7;
+    if (!blade.seen || blade.life <= 0) return [x, y];
+    const dx = blade.x - x;
+    const dy = blade.y - y;
+    const d = Math.hypot(dx, dy) + 0.01;
+    const reach = Math.min(Math.max(d - 12, 0), 58 * this.s) * clamp((260 - d) / 120, 0, 1);
+    return [x + (dx / d) * reach, y + (dy / d) * reach];
+  }
+  hit(x: number, y: number) {
+    const [a, b] = this.o.barber ? [60, 88] : [98, 64];
+    return Math.hypot((x - this.at.x) / a, (y - this.at.y) / b) < this.s;
+  }
   jump(v: number) { this.hopV = v; }
   cry(big = 1, pitch = 1) {
     const [x, y] = this.headAt();
@@ -173,7 +189,57 @@ export class Sheep {
 
   sprite() { return this.body.draw(this.at.x, this.at.y, (c) => this.paint(c)); }
 
+  private paintBarber(c: Ctx) {
+    const up = this.hop / this.s;
+    const limb = (...p: [number, number, number, number, number, number]) => {
+      c.beginPath();
+      c.moveTo(p[0], p[1]);
+      c.quadraticCurveTo(p[2], p[3], p[4], p[5]);
+      c.stroke();
+    };
+    c.fillStyle = "rgba(16,45,44,.4)";
+    oval(c, 0, 134, 88, 15);
+    c.translate(0, -up);
+    c.strokeStyle = "#3b2330";
+    c.lineWidth = 18;
+    c.lineCap = "round";
+    limb(-26, 60, -28, 95, -28, 124);
+    limb(26, 60, 28, 95, 28, 124);
+    limb(-48, -34, -112, 0, -52, 30); // hand on hip
+    c.fillStyle = "#d98f7e";
+    oval(c, 0, 4, 62, 90);
+    c.save();
+    c.clip();
+    c.fillStyle = "#f3b8a2";
+    oval(c, -5, -6, 60, 88);
+    c.fillStyle = "#2f63a8"; // apron
+    slab(c, -40, -36, 80, 160, 12);
+    c.fillRect(-70, 14, 140, 100);
+    c.fillStyle = CREAM;
+    slab(c, -24, 30, 48, 32, 5);
+    c.restore();
+    c.strokeStyle = "#2f63a8";
+    c.lineWidth = 7;
+    limb(-34, -32, -34, -56, -22, -76);
+    limb(34, -32, 34, -56, 22, -76);
+    // The arm crosses in front of the body, so nobody takes it for a tail.
+    const [hx, hy] = this.handAt();
+    const x = (hx - this.at.x) / this.s;
+    const y = (hy - this.at.y) / this.s + up;
+    c.strokeStyle = "#4a2c3a";
+    c.lineWidth = 19;
+    limb(44, -36, 74, 34, x + 26, y + 52);
+    c.save();
+    c.translate(x, y);
+    c.scale(1.3, 1.3);
+    clipper(c, "#2f63a8", "#1f4478");
+    c.restore();
+    c.fillStyle = "#3b2330"; // the hoof, round the handle
+    oval(c, x + 28, y + 53, 17, 12, 0.5);
+  }
+
   private paint(c: Ctx) {
+    if (this.o.barber) return this.paintBarber(c);
     const swing = this.o.walk ? Math.sin(S.t * 9) * 7 : 0;
     const up = this.hop / this.s;
     if (!this.o.air) {
@@ -210,20 +276,6 @@ export class Sheep {
     c.restore();
     c.fillStyle = "#f3b8a2";
     oval(c, 101, -14 + Math.sin(S.t * 12) * 3, 14, 9, -0.6);
-    if (this.o.barber) {
-      const [hx, hy] = this.handAt();
-      const x = (hx - this.at.x) / this.s;
-      const y = (hy - this.at.y) / this.s + up;
-      c.strokeStyle = "#3b2330";
-      c.lineWidth = 17;
-      c.beginPath();
-      c.moveTo(66, -20);
-      c.quadraticCurveTo(118, -34, x + 14, y + 42);
-      c.stroke();
-      c.translate(x, y);
-      c.scale(1.25, 1.25);
-      clipper(c, "#2f63a8", "#1f4478");
-    }
   }
 
   faceSprite() {
