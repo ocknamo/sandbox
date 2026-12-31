@@ -62,7 +62,8 @@ export class Piece {
   private cuts: [number, number, number][] = [];
   private last = 0;
 
-  constructor(o: PieceOpts) {
+  /** With `like`, a copy of a piece already painted: much cheaper than painting it again. */
+  constructor(o: PieceOpts, like?: Piece) {
     this.o = o;
     this.cell = o.cell ?? 4;
     this.cw = Math.ceil((o.w + PAD * 2) / this.cell);
@@ -70,7 +71,16 @@ export class Piece {
     this.cv.width = Math.ceil((o.w + PAD * 2) * R);
     this.cv.height = Math.ceil((o.h + PAD * 2) * R);
     this.c = this.cv.getContext("2d")!;
-    this.paint();
+    if (!like) {
+      this.paint();
+      return;
+    }
+    this.c.drawImage(like.cv, 0, 0);
+    this.c.setTransform(R, 0, 0, R, PAD * R, PAD * R);
+    this.px = like.px;
+    this.alive = like.alive.slice();
+    this.total = this.left = like.total;
+    this.v = 1;
   }
 
   get x() { return this.o.x + (this.o.group?.x ?? 0); }
@@ -194,15 +204,19 @@ export class Piece {
     return n;
   }
 
-  cut(x: number, y: number, r: number) {
+  /** Take a bite, throwing up more or less `dust`. Returns how many cells came off. */
+  cut(x: number, y: number, r: number, dust = 1) {
+    if (this.dead) return 0;
+    if (x + r < this.x - PAD || y + r < this.y - PAD || x - r > this.x + this.o.w + PAD || y - r > this.y + this.o.h + PAD) return 0;
     const n = this.wipe(x - this.x, y - this.y, r);
-    if (!n) return false;
+    if (!n) return 0;
     S.dirty = true;
-    if (Math.random() < Math.min(0.9, n * 0.14)) {
+    for (let k = Math.min(5, n * 0.14) * dust; k > 0; k--) {
+      if (Math.random() > Math.min(0.9, k)) continue;
       tuft(x + rnd(-r, r) * 0.7, y + rnd(-r, r) * 0.7, this.tint(this.last, 6), this.o.wool ? 1.35 : 0.8);
     }
     if (1 - this.left / this.total >= (this.o.pop ?? 0.5)) this.fall();
-    return true;
+    return n;
   }
 
   /** Enough: drop what is left, without counting it as shorn. */
@@ -216,7 +230,7 @@ export class Piece {
     const { o } = this;
     const col = this.hue;
     this.drop();
-    for (let j = 0; j < (o.wool ? 14 : 7); j++) tuft(this.x + rnd(o.w), this.y + rnd(o.h), col, o.wool ? 1.4 : 0.9);
+    for (let j = 0; j < (o.wool ? 8 : 7); j++) tuft(this.x + rnd(o.w), this.y + rnd(o.h), col, o.wool ? 1.4 : 0.9);
     popSound();
     if (o.keep) lose(o.id);
     if (!o.wool) patch({ other: save.peek().other + 1 });

@@ -2,7 +2,7 @@
 import { Piece, type PieceOpts } from "./piece";
 import { discs, oval, slab, trace, type Disc } from "./sheep";
 import { isGone, lose, patch, save } from "./state";
-import { CREAM, FONT, H, INK, R, S, W, clamp, g, hz, type Ctx, type Sprite } from "./world";
+import { CREAM, FONT, H, INK, R, S, W, clamp, g, hz, shaggy, type Ctx, type Sprite } from "./world";
 
 type Extra = Partial<PieceOpts>;
 const add = (o: PieceOpts) => {
@@ -18,7 +18,7 @@ const width = (str: string, size: number) => {
 export function glyph(ch: string, x: number, cy: number, size: number, col = INK, extra: Extra = {}) {
   const w = width(ch, size);
   const h = size * 1.12;
-  return add({
+  const o: PieceOpts = {
     id: ch, ch, x, y: cy - h / 2, w, h, cell: size > 60 ? 5 : size > 30 ? 3.5 : 3, loose: true, drag: 3,
     nap: size < 24 ? 0 : clamp(size / 420, 0.05, 0.24), fur: size > 30 ? 1 : 0, len: clamp(size / 13, 2.4, 7),
     draw(c) {
@@ -29,8 +29,19 @@ export function glyph(ch: string, x: number, cy: number, size: number, col = INK
       c.fillText(ch, w / 2, h / 2 + size * 0.03);
     },
     ...extra,
-  });
+  };
+  // Counters redraw their digits many times a second.
+  const key = `${ch} ${size} ${col} ${R} ${shaggy}`;
+  let mold = molds.get(key);
+  if (!mold) {
+    if (molds.size > 60) molds.clear();
+    molds.set(key, (mold = new Piece(o)));
+  }
+  const p = new Piece(o, mold);
+  S.list.push(p);
+  return p;
 }
+const molds = new Map<string, Piece>();
 
 /** Lay a string out as one piece per letter. With `key`, letters shorn before stay missing. */
 export function line(str: string, cx: number, cy: number, size: number, o: Extra & { col?: string; key?: string; from?: number } = {}) {
@@ -191,9 +202,9 @@ export function speaker() {
   });
 }
 
-export function scenery(o: { fence?: boolean; sun?: [x: number, y: number]; clouds?: [x: number, y: number, s: number][]; behind?: () => void } = {}) {
+export function scenery(o: { fence?: boolean; sun?: [x: number, y: number]; /** Whole again, whatever was shorn for good. */ fresh?: boolean; clouds?: [x: number, y: number, s: number][]; behind?: () => void } = {}) {
   o.behind?.();
-  const lasting = (p: PieceOpts) => void (isGone(p.id) || add({ ...p, keep: true }));
+  const lasting = (p: PieceOpts) => void (o.fresh ? add(p) : isGone(p.id) || add({ ...p, keep: true }));
 
   S.sky = add({
     id: "sky", x: -2, y: -2, w: W + 4, h: hz + 70, cell: 9, nap: 0.3, len: 15, flow: 0, pop: 9, drag: 1.4,

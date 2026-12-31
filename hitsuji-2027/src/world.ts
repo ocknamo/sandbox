@@ -31,8 +31,8 @@ export function attach(el: HTMLCanvasElement, gpu: boolean) {
   g = el.getContext("2d")!;
 }
 
-/** For tests: hold the resolution even when frames are slow. */
-export const tuning = { pin: false };
+/** For tests: hold the resolution even when frames are slow; run several steps a frame. */
+export const tuning = { pin: false, turbo: 1 };
 
 export const dpr = () => Math.min(devicePixelRatio || 1, 2);
 
@@ -75,8 +75,16 @@ export interface Sprite {
   dim: boolean;
 }
 
-export type Item = Piece | Sheep | Head;
-export type SceneId = "title" | "end" | number;
+/** Anything that moves about and cannot be shorn itself. */
+export interface Actor {
+  readonly dead: boolean;
+  sprite(): Sprite;
+  /** Instead of `sprite`, for something made of several. */
+  draw?(): Sprite[];
+  hit(x: number, y: number): boolean;
+}
+export type Item = Piece | Sheep | Head | Actor;
+export type SceneId = "title" | "farm" | "end" | number;
 export interface Button {
   x: number;
   y: number;
@@ -113,29 +121,52 @@ export interface Scene {
   itch?: () => Piece | null | undefined;
   itchAt?: [number, number] | null;
   itched: number;
+  /** The blade cuts without the button held. */
+  hover?: boolean;
+  /** Its half width and top speed, where the scene decides them. */
+  blade?: number;
+  swift?: number;
+  /** The scene's own way of cutting. Returns how much came off. */
+  bite?: (x: number, y: number, r: number) => number;
+  /** Seconds the world holds still, and how hard it is being shaken. */
+  stop: number;
+  kick: number;
+  /** Where clippings land, and how fast they melt away once there. */
+  floor?: [number, number];
+  melt?: number;
+  /** Real seconds in this frame, whatever `stop` does to the rest. */
+  real: number;
 }
 
 export let S: Scene;
 export function newScene(id: SceneId, night: boolean) {
-  S = { id, t: 0, list: [], buttons: [], queue: [], mode: "play", time: null, limit: 0, fence: [], night: night ? 1 : 0, dirty: false, itched: 0 };
-  born.length = debris.length = bubbles.length = sparks.length = 0;
+  S = { id, t: 0, list: [], buttons: [], queue: [], mode: "play", time: null, limit: 0, fence: [], night: night ? 1 : 0, dirty: false, itched: 0, stop: 0, kick: 0, real: 0 };
+  born.length = floats.length = debris.length = bubbles.length = sparks.length = 0;
 }
 
 /** Run later, unless the scene has changed by then. */
 export const after = (sec: number, fn: () => void) => void S.queue.push({ at: S.t + sec, fn });
 
 /** The clipper. `fluff` and `life` matter only when it is the clipper's own turn. */
-export const blade = { x: 0, y: 0, moved: 0, fluff: 0, life: 1, seen: false, on: false };
+export const blade = { x: 0, y: 0, vx: 0, vy: 0, pulse: 0, held: false, moved: 0, fluff: 0, life: 1, seen: false, on: false };
 
 /** A clipping that has just come off. Where it goes next is up to the renderer. */
 export interface Tuft { x: number; y: number; col: [number, number, number]; s: number }
-interface Debris { sprite: Sprite; vx: number; vy: number; va: number }
+/** `home`: a fleece on its way to the counter, along a curve. */
+interface Debris { sprite: Sprite; home?: { x: number; y: number; t: number; x0: number; y0: number; w: number; h: number; bend: number }; vx: number; vy: number; va: number }
 export const born: Tuft[] = [];
 export const debris: Debris[] = [];
 export const bubbles: { x: number; y: number; big: number; t: number }[] = [];
 export const sparks: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
 
 export const tuft = (x: number, y: number, col: [number, number, number], s = 1) => void born.push({ x, y, col, s });
+
+/** A number rising off something. */
+export const floats: { x: number; y: number; text: string; big: number; t: number }[] = [];
+export function float(x: number, y: number, text: string, big = 1) {
+  if (floats.length > 24) floats.shift();
+  floats.push({ x: clamp(x, 40, W - 40), y: Math.max(y, 90), text, big, t: 0 });
+}
 
 /** 「メェ」 is the only thing anyone here ever says. */
 export const say = (x: number, y: number, big = 1) => void bubbles.push({ x: clamp(x, 60, W - 60), y: Math.max(y, 50), big, t: 0 });

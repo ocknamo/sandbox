@@ -124,7 +124,7 @@ GCP 側の作業は不要です。デプロイ用サービスアカウントは�
   詳細は [`jev-bitcoin/README.md`](jev-bitcoin/README.md)。
 - https://ocknamo.github.io/sandbox/hitsuji/ — ひつじの毛刈り
   （[`docs/hitsuji/`](docs/hitsuji)、ソースは [`hitsuji-2027`](hitsuji-2027)）。
-  2027 年の干支のゲームです。遊び方の説明はありません。
+  2027 年の干支のゲームです。毛を刈ってためて、工場を大きくします。
   kanabun と WebGL2 で書いてあり、ビルド結果をコミットしています。
   詳細は [`hitsuji-2027/README.md`](hitsuji-2027/README.md)（ネタバレは折りたたんであります）。
 - https://ocknamo.github.io/sandbox/jev.html — Nostr の「おすすめタイムライン」

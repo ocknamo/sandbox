@@ -1,5 +1,5 @@
 /** ヒツジ. The body cannot be shorn, only tickled; the wool on it is made of pieces. */
-import { Piece } from "./piece";
+import { Piece, type PieceOpts } from "./piece";
 import { baa } from "./sound";
 import { patch, save } from "./state";
 import { CREAM, R, S, TAU, blade, clamp, rnd, say, type Ctx, type Sprite } from "./world";
@@ -28,8 +28,8 @@ export const discs = (c: Ctx, col: string, list: Disc[]) => {
   c.fill();
 };
 
-/** The clipper, its cutting edge at the origin. */
-export function clipper(c: Ctx, col = "#d3312b", dark = "#98201f") {
+/** The clipper, its cutting edge at the origin and `wide` to either side. */
+export function clipper(c: Ctx, col = "#d3312b", dark = "#98201f", wide = 17) {
   c.save();
   c.rotate(-0.5);
   c.fillStyle = dark;
@@ -39,10 +39,10 @@ export function clipper(c: Ctx, col = "#d3312b", dark = "#98201f") {
   c.fillStyle = CREAM;
   slab(c, -7, 34, 8, 17, 4);
   c.fillStyle = "#8d97a6";
-  slab(c, -17, 1, 34, 14, 3);
+  slab(c, -wide, 1, wide * 2, 14, 3);
   c.fillStyle = "#dfe6ee";
-  slab(c, -17, 0, 34, 8, 2);
-  for (let i = 0; i < 7; i++) c.fillRect(-16 + i * 4.8, -6, 2.8, 8);
+  slab(c, -wide, 0, wide * 2, 8, 2);
+  for (let x = -wide + 1; x < wide - 2; x += 4.8) c.fillRect(x, -6, 2.8, 8);
   c.restore();
 }
 
@@ -52,6 +52,44 @@ const LAYERS: [number, number, string, string, number][] = [
   [127, 90, "#f3ddb4", "#d2ae7a", 0.72],
   [148, 108, "#fff5e2", "#e2c9a4", 1],
 ];
+
+/** A fleece, centred on its group. */
+export function fleece(n: number, s: number): PieceOpts {
+  const [a, b, col, shade, nap] = LAYERS[n]!;
+  const w = (a * 2 + 20) * s;
+  const h = (b * 2 + 20) * s;
+  return {
+    id: "wool", x: -w / 2, y: -h / 2 - 6 * s, w, h, cell: s > 1.3 ? 9 : s < 0.5 ? 4 : 6, nap: nap * Math.min(1, 0.4 + s * 0.6),
+    fur: 2, len: 9 * s + 2, pop: 0.8, wool: true, drag: 4,
+    draw(c) {
+      c.translate(w / 2, h / 2);
+      c.scale(s, s);
+      const rim: Disc[] = Array.from({ length: 15 }, (_, i) => {
+        const t = (i / 15) * TAU;
+        return [Math.cos(t) * (a - 20), Math.sin(t) * (b - 20), 26 + ((i * 7) % 5)];
+      });
+      discs(c, shade, rim);
+      oval(c, 0, 0, a - 10, b - 10);
+      c.beginPath();
+      trace(c, rim);
+      c.ellipse(0, 0, a - 10, b - 10, 0, 0, TAU);
+      c.clip();
+      discs(c, col, rim.map(([x, y, r]) => [x - 5, y - 13, r]));
+      oval(c, -5, -12, a - 12, b - 12);
+      c.strokeStyle = shade;
+      c.lineWidth = 3.5;
+      c.lineCap = "round";
+      for (let y = -b + 28, row = 0; y < b - 20; y += 30, row++) {
+        for (let x = -a + 26 + (row % 2) * 18; x < a - 14; x += 38) {
+          if (Math.hypot(x / a, y / b) > 0.85) continue;
+          c.beginPath();
+          c.arc(x, y, 9, 2.6, 6.6);
+          c.stroke();
+        }
+      }
+    },
+  };
+}
 
 /** Redrawn every frame onto a canvas of its own. */
 class Puppet {
@@ -87,6 +125,9 @@ export interface SheepOpts {
   sleepy?: boolean;
   /** Up on two legs in an apron, with a clipper of its own. */
   barber?: boolean;
+  /** Only a model for a still picture: in no scene, legs fixed at `step`. */
+  ghost?: boolean;
+  step?: number;
 }
 
 export class Sheep {
@@ -108,12 +149,13 @@ export class Sheep {
     this.o = o;
     this.body = new Puppet(o.barber ? 520 : 360, 460, s, 0.09);
     this.face = new Puppet(130, 110, s, 0.07);
+    if (o.ghost) return;
     S.list.push(this);
     for (const n of layers) this.grow(n);
     S.list.push(new Head(this));
   }
 
-  get bald() { return this.wools.every((w) => w.dead); }
+  get bald() { return this.o.ghost ? !!this.o.air : this.wools.every((w) => w.dead); }
   headAt(): [number, number] {
     const { at, s, hop } = this;
     return this.o.barber ? [at.x, at.y - hop - 112 * s] : [at.x - 122 * s, at.y - hop - 34 * s];
@@ -141,39 +183,9 @@ export class Sheep {
   }
 
   private grow(n: number) {
-    const [a, b, col, shade, nap] = LAYERS[n]!;
-    const s = this.s;
-    const w = (a * 2 + 20) * s;
-    const h = (b * 2 + 20) * s;
     const p = new Piece({
-      id: "wool", x: -w / 2, y: -h / 2 - 6 * s, w, h, group: this.at, cell: 6, nap, fur: 2, len: 9 * s + 2, pop: 0.8, wool: true, drag: 4,
-      draw(c) {
-        c.translate(w / 2, h / 2);
-        c.scale(s, s);
-        const rim: Disc[] = Array.from({ length: 15 }, (_, i) => {
-          const t = (i / 15) * TAU;
-          return [Math.cos(t) * (a - 20), Math.sin(t) * (b - 20), 26 + ((i * 7) % 5)];
-        });
-        discs(c, shade, rim);
-        oval(c, 0, 0, a - 10, b - 10);
-        c.beginPath();
-        trace(c, rim);
-        c.ellipse(0, 0, a - 10, b - 10, 0, 0, TAU);
-        c.clip();
-        discs(c, col, rim.map(([x, y, r]) => [x - 5, y - 13, r]));
-        oval(c, -5, -12, a - 12, b - 12);
-        c.strokeStyle = shade;
-        c.lineWidth = 3.5;
-        c.lineCap = "round";
-        for (let y = -b + 28, row = 0; y < b - 20; y += 30, row++) {
-          for (let x = -a + 26 + (row % 2) * 18; x < a - 14; x += 38) {
-            if (Math.hypot(x / a, y / b) > 0.85) continue;
-            c.beginPath();
-            c.arc(x, y, 9, 2.6, 6.6);
-            c.stroke();
-          }
-        }
-      },
+      ...fleece(n, this.s),
+      group: this.at,
       onpop: () => {
         if (!this.bald || this.done) return;
         this.done = true;
@@ -240,7 +252,7 @@ export class Sheep {
 
   private paint(c: Ctx) {
     if (this.o.barber) return this.paintBarber(c);
-    const swing = this.o.walk ? Math.sin(S.t * 9) * 7 : 0;
+    const swing = this.o.step ?? (this.o.walk ? Math.sin(S.t * 9) * 7 : 0);
     const up = this.hop / this.s;
     if (!this.o.air) {
       c.fillStyle = "rgba(16,45,44,.4)";
@@ -284,7 +296,7 @@ export class Sheep {
   }
 
   private paintFace(c: Ctx) {
-    const shut = this.o.sleepy || (S.t + this.blink) % 3.4 < 0.13;
+    const shut = this.o.sleepy || !this.o.ghost && (S.t + this.blink) % 3.4 < 0.13;
     c.rotate(Math.sin(S.t * 1.7 + this.blink) * 0.05);
     c.fillStyle = "#2f1a28";
     oval(c, 32, -14, 25, 10, 0.4);

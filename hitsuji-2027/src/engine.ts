@@ -3,12 +3,12 @@ import { flat } from "./flat";
 import { gl } from "./gl";
 import { backstage, curtainSprites, speaker } from "./parts";
 import { Piece } from "./piece";
-import { Sheep, clipper, discs, oval, type Disc } from "./sheep";
+import { Head, Sheep, clipper, discs, oval, type Disc } from "./sheep";
 import * as sound from "./sound";
-import { action, focused, isGone, patch, persist, save, tickClock } from "./state";
+import { actions, focused, isGone, patch, persist, save, tickClock, type Action } from "./state";
 import { build, gameOver, stagehand } from "./stages";
 import {
-  CREAM, FONT, H, INK, S, W, attach, blade, bubbles, calm, canvas, debris, dpr, fitView, fitWorld, g, newScene,
+  CREAM, FONT, H, INK, S, W, attach, blade, bubbles, calm, canvas, debris, dpr, fitView, floats, fitWorld, g, newScene,
   rnd, sparks, tuft, tuning, view, type Button, type SceneId, type Sprite,
 } from "./world";
 
@@ -21,7 +21,7 @@ export interface Renderer {
 }
 
 /** Seconds for wool to cover the screen, and as long again to clear it. */
-const COVER = 0.55;
+const COVER = 0.4;
 
 let renderer: Renderer;
 let behind: Sprite;
@@ -57,7 +57,8 @@ function bite(x: number, y: number, r: number) {
     if (it.dead) continue;
     if (!(it instanceof Piece)) {
       if (!it.hit(x, y)) continue;
-      const sheep = it instanceof Sheep ? it : it.sheep;
+      const sheep = it instanceof Sheep ? it : it instanceof Head ? it.sheep : null;
+      if (!sheep) continue;
       if (!small && Math.abs(S.t - tickled) > 1.1) {
         tickled = S.t;
         if (!sheep.hop) sheep.jump(120);
@@ -143,7 +144,7 @@ function move(e: PointerEvent) {
     blade.moved += Math.hypot(x - ptr.x, y - ptr.y);
     ptr.x = x;
     ptr.y = y;
-    if (ptr.down) trail.push([x, y - lift()]);
+    if (ptr.down || S.hover) trail.push([x, y - lift()]);
   }
   ptr.force = e.pointerType === "pen" ? e.pressure : 0.5;
   blade.seen = true;
@@ -156,23 +157,28 @@ function up(e: PointerEvent) {
   if (e.type === "pointerup" && !ptr.far && !curtain) buttonAt(ptr.x, ptr.y)?.act();
 }
 
-function shear(dt: number) {
+function shear() {
   const ty = ptr.y - lift();
-  const on = ptr.down && !curtain && S.mode !== "clear" && (ptr.far || (performance.now() - ptr.at > 160 && !buttonAt(ptr.x, ptr.y)));
+  const glide = S.hover && blade.seen && (!ptr.touch || ptr.down);
+  const on = !curtain && S.mode !== "clear" && (glide || ptr.down && (ptr.far || (performance.now() - ptr.at > 160 && !buttonAt(ptr.x, ptr.y))));
+  blade.held = ptr.down && ptr.far;
+  const [ox, oy] = [blade.x, blade.y];
   let drag = 0;
+  let off = 0;
   if (!on) {
     trail = [];
     blade.x = ptr.x;
     blade.y = ty;
   } else {
     // The blade follows the hand, and falls behind it where the going is thick.
-    const r = 13 + 12 * ptr.force;
-    let budget = 2000 * dt;
+    const r = S.blade ?? 13 + 12 * ptr.force;
+    const stride = S.blade ? Math.max(7, r * 0.3) : 7;
+    let budget = (S.swift ?? 2000) * S.real;
     // Never far behind, though: a hand that scribbles pulls the blade across its own corners.
     let behindBy = 0;
     for (let i = trail.length - 1; i > 0; i--) {
       behindBy += Math.hypot(trail[i]![0] - trail[i - 1]![0], trail[i]![1] - trail[i - 1]![1]);
-      if (behindBy > 90) {
+      if (behindBy > (S.swift ? 900 : 90)) {
         trail.splice(0, i);
         break;
       }
@@ -180,20 +186,28 @@ function shear(dt: number) {
     do {
       const [tx, y] = trail[0] ?? [ptr.x, ty];
       const d = Math.hypot(tx - blade.x, y - blade.y);
-      const step = Math.min(7, d);
+      const step = Math.min(stride, d);
       if (d > 0.01) {
         blade.x += ((tx - blade.x) / d) * step;
         blade.y += ((y - blade.y) / d) * step;
       }
-      const hard = bite(blade.x, blade.y, r);
+      if (S.bite) off += S.bite(blade.x, blade.y, r);
+      const hard = S.bite ? 0 : bite(blade.x, blade.y, r);
       drag = Math.max(drag, hard);
       budget -= Math.max(step, 3) * (1 + hard);
-      if (d <= 7 && !trail.shift()) break;
+      if (d <= stride && !trail.shift()) break;
     } while (budget > 0);
     if (drag && !calm) navigator.vibrate?.(8);
   }
   blade.on = on;
-  sound.hum(on, drag > 0);
+  if (S.real > 0) {
+    blade.vx += ((blade.x - ox) / S.real - blade.vx) * 0.5;
+    blade.vy += ((blade.y - oy) / S.real - blade.vy) * 0.5;
+  }
+  if (S.bite) {
+    const going = Math.hypot(blade.vx, blade.vy) > 30;
+    sound.whirr(on && (going || off > 0), Math.min(1, off / 60), Math.min(1, ((S.blade ?? 27) - 27) / 113));
+  } else sound.whirr(on, drag > 0 ? 0.35 : 0, 0);
 }
 
 // ---- frames ----
@@ -236,11 +250,11 @@ function herd(dt: number) {
 function update(dt: number) {
   S.t += dt;
   if (typeof S.id === "number" && S.mode !== "clear") tickClock(dt);
-  if (S.night < 1 && isGone("sun")) S.night = Math.min(1, S.night + dt);
+  if (S.night < 1 && isGone("sun") && S.id !== "farm") S.night = Math.min(1, S.night + dt);
   const due = S.queue.filter((q) => q.at <= S.t);
   S.queue = S.queue.filter((q) => q.at > S.t);
   for (const q of due) q.fn();
-  shear(dt);
+  shear();
   S.tick?.(dt);
 
   if (S.time !== null && S.mode === "play" && !curtain && S.clock && !S.clock.dead) {
@@ -266,12 +280,26 @@ function update(dt: number) {
   }
 
   for (const d of debris) {
+    const { home, sprite } = d;
+    if (home) {
+      home.t += S.real * 2.1;
+      const q = Math.min(1, home.t);
+      const e = q * q * (3 - 2 * q);
+      sprite.x = home.x0 + (home.x - home.x0) * e + Math.sin(e * 3.14) * home.bend;
+      sprite.y = home.y0 + (home.y - home.y0) * e - Math.sin(e * 3.14) * 40;
+      sprite.w = home.w * (1 - 0.85 * e);
+      sprite.h = home.h * (1 - 0.85 * e);
+      sprite.rot = e * d.va * 1.5;
+      continue;
+    }
     d.vy += 900 * dt;
     d.sprite.x += d.vx * dt;
     d.sprite.y += d.vy * dt;
     d.sprite.rot += d.va * dt;
   }
-  sweep(debris, (d) => d.sprite.y - d.sprite.h / 2 > H + 40);
+  sweep(debris, (d) => (d.home ? d.home.t >= 1 : d.sprite.y - d.sprite.h / 2 > H + 40));
+  for (const n of floats) n.t += S.real;
+  sweep(floats, (n) => n.t > 0.9);
   for (const b of bubbles) b.t += dt;
   sweep(bubbles, (b) => b.t > 1.5);
   for (const s of sparks) {
@@ -282,14 +310,22 @@ function update(dt: number) {
   }
   sweep(sparks, (s) => s.t > 0.35);
 
-  const b = S.buttons.find((b) => b.main && b.ok());
-  if (b !== shown) {
-    shown = b;
-    action.set(b ? { label: b.label, run: () => press(b) } : null);
+  S.kick *= Math.exp(-S.real * 13);
+  blade.pulse *= Math.exp(-S.real * 7);
+  const now = curtain ? [] : S.buttons.filter((b) => b.ok());
+  if (now.length !== shown.length || now.some((b, i) => b !== shown[i])) {
+    shown = now;
+    actions.set(now.map(stand));
   }
 }
-/** The button the page's real one stands in for. */
-let shown: Button | undefined;
+let shown: Button[] = [];
+/** The real buttons in the page that stand in for the painted ones. */
+const stands = new WeakMap<Button, Action>();
+function stand(b: Button) {
+  let a = stands.get(b);
+  if (!a) stands.set(b, (a = { label: b.label, run: () => press(b) }));
+  return a;
+}
 function press(b: Button) {
   if (curtain || !b.ok()) return;
   sound.wake();
@@ -330,6 +366,21 @@ function overlay() {
     g.restore();
   }
 
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  for (const n of floats) {
+    const q = Math.min(1, n.t * 12);
+    g.globalAlpha = Math.min(1, (0.9 - n.t) / 0.25);
+    g.font = `${24 * n.big * (1.35 - 0.35 * q)}px ${FONT}`;
+    g.lineWidth = 7;
+    g.strokeStyle = INK;
+    g.strokeText(n.text, n.x, n.y - n.t * 60);
+    g.fillStyle = "#ffd84f";
+    g.fillText(n.text, n.x, n.y - n.t * 60);
+  }
+  g.globalAlpha = 1;
+
   g.strokeStyle = "#fff3a8";
   g.lineWidth = 3;
   for (const s of sparks) {
@@ -340,7 +391,7 @@ function overlay() {
   }
 
   if (focused.peek()) {
-    const b = S.buttons.find((b) => b.main && b.ok());
+    const b = S.buttons.find((b) => stands.get(b) === focused.peek() && b.ok());
     if (b) {
       g.strokeStyle = CREAM;
       g.lineWidth = 5;
@@ -352,12 +403,13 @@ function overlay() {
 
   if (blade.seen && blade.life > 0) {
     const j = blade.on && !calm ? 1.3 : 0;
-    const s = 0.4 + 0.6 * blade.life;
+    const wide = S.blade ?? 17;
+    const s = (0.4 + 0.6 * blade.life) * Math.min(wide / 17, 2.1) * (1 + 0.35 * blade.pulse);
     const f = blade.fluff;
     g.save();
     g.translate(blade.x + rnd(-j, j), blade.y + rnd(-j, j));
     g.scale(s, s);
-    clipper(g);
+    clipper(g, undefined, undefined, Math.max(17, wide / s));
     if (f > 0) {
       discs(g, "#e2c9a4", TUFTS.map(([x, y]) => [x + 2, y + 3, 19 * f]));
       discs(g, "#fff5e2", TUFTS.map(([x, y]) => [x, y - 1, 18 * f]));
@@ -369,15 +421,21 @@ function overlay() {
 function draw(dt: number) {
   const sprites: Sprite[] = [behind];
   for (const it of S.list) {
-    if (!it.dead) sprites.push(it.sprite());
+    if (it.dead) continue;
+    if ("draw" in it && it.draw) sprites.push(...it.draw());
+    else sprites.push(it.sprite());
   }
   for (const d of debris) sprites.push(d.sprite);
   const front = curtain ? curtainSprites(1 - Math.abs(curtain.t - COVER) / COVER) : [];
   renderer.draw(sprites, front, dt);
   overlay();
+  // Shake the page itself. A little larger than life, so no edge shows.
+  const box = canvas.parentElement!;
+  const k = calm || S.kick < 0.02 ? 0 : S.kick;
+  box.style.transform = k ? `translate(${rnd(-0.6, 0.6) * k}%, ${rnd(-0.6, 0.6) * k}%) scale(${1 + 0.022 * k})` : "";
 }
 
-const WORDS = "ひつじの毛刈りはじめる年です次回はGAMEOVERもう一回あと匹このヒツジは刈れませんメェうらそれ以外個分秒0123456789";
+const WORDS = "刃機械毛なみライン全部済毎秒刈ったいちばん速+.ひつじの毛刈りはじめる年です次回はGAMEOVERもう一回あと匹このヒツジは刈れませんメェうらそれ以外個分秒0123456789";
 
 /** Run the game on two stacked canvases: `fur` below, `el` above it taking the input. Returns a function that stops it. */
 export function start(el: HTMLCanvasElement, fur: HTMLCanvasElement, ready: () => void) {
@@ -421,8 +479,12 @@ export function start(el: HTMLCanvasElement, fur: HTMLCanvasElement, ready: () =
       }
       if (curtain.t >= COVER * 2) curtain = null;
     }
-    update(dt);
-    draw(dt);
+    S.real = dt;
+    // Hit-stop: the world all but freezes for a moment, the hand does not.
+    const slow = S.stop > 0 ? 0.03 : 1;
+    S.stop = Math.max(0, S.stop - dt);
+    for (let i = 0; i < tuning.turbo; i++) update(dt * slow);
+    draw(dt * slow);
     raf = requestAnimationFrame(frame);
   };
 
@@ -437,7 +499,7 @@ export function start(el: HTMLCanvasElement, fur: HTMLCanvasElement, ready: () =
   const font = document.fonts.load('40px "Dela Gothic One"', WORDS).catch(() => []);
   void Promise.race([font, new Promise((r) => setTimeout(r, 3000))]).then(() => {
     if (signal.aborted) return;
-    raise(save.peek().done ? "end" : "title");
+    raise("title");
     watch.observe(el);
     raf = requestAnimationFrame(frame);
     ready();

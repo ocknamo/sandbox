@@ -32,7 +32,7 @@ export function flat(canvas: HTMLCanvasElement): Renderer {
       put(sprites);
       c.setTransform(view.k * d, 0, 0, view.k * d, view.x * d, view.y * d);
       for (const b of born.splice(0)) {
-        bits.push({ x: b.x, y: b.y, vx: rnd(-70, 70), vy: rnd(-150, -20), a: rnd(TAU), va: rnd(-5, 5), s: b.s * rnd(3.4, 6.4), arc: rnd(3.4, 5.4), floor: H * rnd(0.86, 0.985), col: `rgb(${b.col.join()})` });
+        bits.push({ x: b.x, y: b.y, vx: rnd(-70, 70), vy: rnd(-150, -20), a: rnd(TAU), va: rnd(-5, 5), s: b.s * rnd(3.4, 6.4), arc: rnd(3.4, 5.4), floor: S.floor ? rnd(...S.floor) : H * rnd(0.86, 0.985), col: `rgb(${b.col.join()})` });
       }
       bits = bits.slice(-300);
       c.lineCap = "round";
@@ -42,7 +42,8 @@ export function flat(canvas: HTMLCanvasElement): Renderer {
           b.x += b.vx * dt;
           b.y = Math.min(b.y + b.vy * dt, b.floor);
           b.a += b.va * dt;
-        }
+        } else b.s = Math.max(0, b.s - (S.melt ?? 0) * dt);
+        if (!b.s) continue;
         c.strokeStyle = b.col;
         c.lineWidth = b.s * 0.62;
         c.beginPath();

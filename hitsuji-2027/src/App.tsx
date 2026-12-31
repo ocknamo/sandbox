@@ -3,13 +3,13 @@
  *
  * Everything on screen can be shorn, so everything on screen is pixels the
  * engine owns. What is left for the DOM is the loading line and a real
- * <button> behind the painted one, for the keyboard and for screen readers.
- * It follows the painted button: shear that away and this one goes too.
+ * <button> behind each painted one, for the keyboard and for screen readers.
+ * Shear a painted button away and its real one goes too.
  */
-import { Show, css, effect, onCleanup, onMount, signal } from "@kanabun/core";
+import { For, Show, css, effect, onCleanup, onMount, signal } from "@kanabun/core";
 import { probe, start } from "./engine";
 import { TITLE } from "./stages";
-import { action, focused, save } from "./state";
+import { actions, focused, save } from "./state";
 
 const page = css`
   position: relative;
@@ -75,16 +75,13 @@ export function App() {
         role="img"
         aria-label="ヒツジの毛を刈るゲーム"
       />
-      <Show when={() => action() !== null}>
-        <button
-          type="button"
-          onClick={() => action.peek()?.run()}
-          onFocus={() => focused.set(true)}
-          onBlur={() => focused.set(false)}
-        >
-          {() => action()?.label ?? ""}
-        </button>
-      </Show>
+      <For each={() => actions()}>
+        {(a) => (
+          <button type="button" onClick={a.run} onFocus={() => focused.set(a)} onBlur={() => focused.set(null)}>
+            {a.label}
+          </button>
+        )}
+      </For>
       <Show when={() => !ready()}>
         <p>メェ…</p>
       </Show>

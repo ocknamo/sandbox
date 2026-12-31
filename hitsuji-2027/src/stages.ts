@@ -1,5 +1,7 @@
 /**
- * The scenes, and the rule each one hides. Spoilers from here on.
+ * The title, and the seven puzzles of the first version with their ending.
+ * The game itself is in farm.ts now; the puzzles are reached only from the
+ * console, with `hitsuji.go(1)`, until it is clear whether they are wanted.
  *
  * Nothing is ever explained. The one hint is `S.itch`: what a stuck player
  * ought to shear starts to fidget after a while.
@@ -7,6 +9,7 @@
 import { board, button, clock, cloud, line, note, pole, scenery } from "./parts";
 import { Piece } from "./piece";
 import { Sheep } from "./sheep";
+import { farm } from "./farm";
 import { baa, dirge, fanfare, pop } from "./sound";
 import { patch, regrow, save } from "./state";
 import { H, S, W, after, blade, calm, hz, rnd, say, tuft, type SceneId } from "./world";
@@ -269,13 +272,13 @@ function title() {
     line(TITLE.slice(4), W / 2, H * 0.17 + 98, 96, { key: "t", from: 4 });
   }
   new Sheep(W / 2 + 14, wide ? H * 0.58 : H * 0.625, wide ? 0.95 : 0.74, [0, 1, 2]);
-  button("はじめる", W / 2, H * 0.9, 32, () => go(save.peek().stage), { key: "s" });
+  button("はじめる", W / 2, H * 0.9, 32, () => go("farm"), { key: "s" });
   // Shear the start button and it is gone for good. Then the only way in is through the sky.
   let since: number | undefined;
   S.tick = () => {
     if (S.buttons.some((b) => b.main && b.ok())) return;
     since ??= S.t;
-    if (S.sky!.left < S.sky!.total * 0.8) go(save.peek().stage);
+    if (S.sky!.left < S.sky!.total * 0.8) go("farm");
     if (S.t - since > 7) S.itchAt = [W * 0.2, hz * 0.3];
   };
 }
@@ -325,6 +328,10 @@ export function build(id: SceneId) {
     blade.life = 1;
     blade.fluff = 0;
     title();
+  } else if (id === "farm") {
+    blade.life = 1;
+    blade.fluff = 0;
+    farm();
   } else if (id === "end") end();
   else stages[id]!();
 }

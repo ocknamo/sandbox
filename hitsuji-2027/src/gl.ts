@@ -56,7 +56,7 @@ uniform vec2 uRes;    // device px
 uniform float uUnit;  // device px per world unit
 uniform vec2 uOrigin; // where the world starts, device px
 uniform vec2 uSun;
-uniform vec3 uBlade;  // position, strength
+uniform vec4 uBlade;  // position, strength, half width
 uniform float uTime, uWind;
 out vec4 o;
 const int LAYERS = 18;
@@ -79,7 +79,7 @@ void main() {
   float gust = noise(w / 170. - vec2(uTime * .9, uTime * .2)) - .35;
   vec2 lean = vec2(0, .38) + clump * .85 + vec2(gust * uWind, 0);
   vec2 d = w - uBlade.xy;
-  lean += normalize(d + .001) * uBlade.z * exp(-dot(d, d) / 1500.) * 1.5;
+  lean += normalize(d + .001) * uBlade.z * exp(-dot(d, d) / (uBlade.w * uBlade.w * 4.)) * 1.5;
 
   vec3 c = texture(uCol, uv).rgb;
   float at = 0., rank = texture(uPile, uv).g - .002;
@@ -119,7 +119,7 @@ const MOVE_VS = `${HEAD}
 layout(location=0) in vec4 a; // position, velocity
 layout(location=1) in vec4 b; // angle, spin, size, floor
 layout(location=2) in vec4 d; // colour, curl
-uniform float uDt, uTime;
+uniform float uDt, uTime, uMelt;
 uniform vec4 uBlade; // position, movement since the last frame
 out vec4 vA, vB, vD;
 void main() {
@@ -130,7 +130,7 @@ void main() {
   float push = near * min(length(uBlade.zw), 30.);
   vA.zw += (normalize(away + .001) * 16. + vec2(0, -22)) * push * uDt * 14.;
   bool resting = a.y >= b.w && vA.w >= 0.;
-  if (resting) { vA.zw = vec2(0); return; }
+  if (resting) { vA.zw = vec2(0); vB.z = max(0., b.z - uMelt * uDt); return; }
   vA.w = min(vA.w + 420. * uDt, 200.);
   vA.z *= 1. - 1.3 * uDt;
   vA.x += (vA.z + sin(uTime * 4. + b.x * 3.) * 26.) * uDt;
@@ -371,7 +371,7 @@ export function gl(canvas: HTMLCanvasElement): Renderer | null {
       x.uniform1f(f.u("uUnit"), unit);
       x.uniform2f(f.u("uOrigin"), ox, oy);
       x.uniform2f(f.u("uSun"), W * 0.78, H * 0.05);
-      x.uniform3f(f.u("uBlade"), blade.x, blade.y, blade.seen && blade.life > 0 ? (blade.on ? 1 : 0.4) : 0);
+      x.uniform4f(f.u("uBlade"), blade.x, blade.y, blade.seen && blade.life > 0 ? (blade.on ? 1 : 0.4) : 0, S.blade ?? 19);
       x.uniform1f(f.u("uTime"), calm ? 0 : S.t);
       x.uniform1f(f.u("uWind"), calm ? 0 : 1.5);
       x.drawArrays(x.TRIANGLE_STRIP, 0, 4);
@@ -380,11 +380,12 @@ export function gl(canvas: HTMLCanvasElement): Renderer | null {
       const [from, to] = parts.herd;
       if (born.length) {
         x.bindBuffer(x.ARRAY_BUFFER, from.buf);
+        const floor = () => (S.floor ? rnd(...S.floor) : H * rnd(0.84, 0.99));
         for (const b of born.splice(0)) {
           for (let i = 0; i < FLUFF; i++) {
             x.bufferSubData(x.ARRAY_BUFFER, next * FLOATS * 4, new Float32Array([
               b.x + rnd(-9, 9), b.y + rnd(-9, 9), rnd(-90, 90), rnd(-190, -20),
-              rnd(6.28), rnd(-6, 6), b.s * rnd(1.6, 5), H * rnd(0.84, 0.99),
+              rnd(6.28), rnd(-6, 6), b.s * rnd(1.6, 5), floor(),
               ...b.col.map((v) => v / 255), rnd(2.6, 5.6),
             ]));
             next = (next + 1) % MAX;
@@ -398,6 +399,7 @@ export function gl(canvas: HTMLCanvasElement): Renderer | null {
       x.useProgram(m.p);
       x.uniform1f(m.u("uDt"), dt);
       x.uniform1f(m.u("uTime"), S.t);
+      x.uniform1f(m.u("uMelt"), S.melt ?? 0);
       x.uniform4f(m.u("uBlade"), blade.x, blade.y, blade.x - last.x, blade.y - last.y);
       last = { x: blade.x, y: blade.y };
       x.bindVertexArray(from.move);
