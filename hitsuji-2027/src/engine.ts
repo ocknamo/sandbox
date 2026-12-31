@@ -435,7 +435,7 @@ function draw(dt: number) {
   box.style.transform = k ? `translate(${rnd(-0.6, 0.6) * k}%, ${rnd(-0.6, 0.6) * k}%) scale(${1 + 0.022 * k})` : "";
 }
 
-const WORDS = "刃機械毛なみライン全部済毎秒刈ったいちばん速+.ひつじの毛刈りはじめる年です次回はGAMEOVERもう一回あと匹このヒツジは刈れませんメェうらそれ以外個分秒0123456789";
+const WORDS = "さいしょから？はいやめる実績解除見習流作業化煩悩増築千ノリ値切上手空も自腹/刃機械毛なみライン全部済毎秒刈ったいちばん速+.ひつじの毛刈りはじめる年です次回はGAMEOVERもう一回あと匹このヒツジは刈れませんメェうらそれ以外個分秒0123456789";
 
 /** Run the game on two stacked canvases: `fur` below, `el` above it taking the input. Returns a function that stops it. */
 export function start(el: HTMLCanvasElement, fur: HTMLCanvasElement, ready: () => void) {

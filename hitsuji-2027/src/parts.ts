@@ -164,6 +164,48 @@ export function clock(x: number, y: number, sec: number) {
   });
 }
 
+/** Tap to start over, once sure. */
+export function restart(sure: () => void) {
+  const p = add({
+    id: "restart", loose: true, x: 14, y: 14, w: 38, h: 38, nap: 0.08, len: 4,
+    draw(c) {
+      c.strokeStyle = c.fillStyle = INK;
+      c.lineWidth = 5;
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(19, 20, 12, -0.6, 4.4);
+      c.stroke();
+      c.beginPath();
+      for (const [x, y] of [[13, 1], [27, 8], [14, 16]] as const) c.lineTo(x, y);
+      c.fill();
+    },
+  });
+  let asking: Piece[] | undefined;
+  let answers: typeof S.buttons = [];
+  const close = () => {
+    asking?.forEach((p) => p.drop());
+    asking = undefined;
+    S.buttons = S.buttons.filter((b) => !answers.includes(b));
+  };
+  S.buttons.push({
+    x: 8, y: 8, w: 50, h: 50, label: "さいしょから", ok: () => !p.dead,
+    act() {
+      if (asking) return close();
+      const [items, buttons] = [S.list.length, S.buttons.length];
+      const y = H * 0.36;
+      board(W / 2, y, 340, 190, undefined, { nap: 0.05 });
+      line("さいしょから？", W / 2, y - 45, 36);
+      button("はい", W / 2 - 82, y + 38, 27, () => {
+        close();
+        sure();
+      });
+      button("やめる", W / 2 + 70, y + 38, 27, close);
+      asking = S.list.slice(items).filter((i) => i instanceof Piece);
+      answers = S.buttons.slice(buttons);
+    },
+  });
+}
+
 /** Tap to mute. Shear it off and the game stays silent. */
 export function speaker() {
   if (isGone("speaker")) return;

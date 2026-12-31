@@ -1,5 +1,8 @@
 /**
- * A sheep-shearing factory that grows.
+ * A sheep-shearing factory that grows out of one sheep in a field.
+ *
+ * At first there is only shearing, one sheep at a time. The tenth is an
+ * achievement, and opens the shop; each one after that adds one more thing.
  *
  * Sheep ride past on belts. What is shorn is money, by hand or by machine;
  * what is not rides off the other end. More sheep need more blades, more
@@ -190,7 +193,30 @@ export const WARES: Ware[] = [
 ];
 const cost = (i: number, level: number) => Math.round(WARES[i]!.price * WARES[i]!.grow ** level);
 
-export const newFarm = (): Farm => ({ wool: 0, levels: WARES.map(() => 0), steel: WARES.map(() => 0), shorn: 0, ms: 0, rate: 0, at: Date.now() });
+export const newFarm = (): Farm => ({ wool: 0, levels: WARES.map(() => 0), steel: WARES.map(() => 0), shorn: 0, feats: [], ms: 0, rate: 0, at: Date.now() });
+
+interface Feat {
+  id: string;
+  name: string;
+  /** Earned by this many sheep. The rest are earned by doing something. */
+  at?: number;
+  /** The ware it puts in the shop. */
+  opens?: number;
+}
+const FEATS: Feat[] = [
+  { id: "first", name: "見習い", at: 10, opens: BLADE },
+  { id: "belt", name: "流れ作業", at: 25, opens: SHEEP },
+  { id: "arm", name: "機械化", at: 40, opens: ARM },
+  { id: "nap", name: "いい毛", at: 80, opens: NAP },
+  { id: "108", name: "煩悩", at: 108 },
+  { id: "line", name: "増築", at: 150, opens: LINE },
+  { id: "1000", name: "千匹", at: 1000, opens: ALL },
+  { id: "combo", name: "ノリノリ" },
+  { id: "haggle", name: "値切り上手" },
+  { id: "sky", name: "空も毛" },
+  { id: "self", name: "自腹" },
+  { id: "feat", name: "実績も毛" },
+];
 
 /** A shearing arm over a belt. */
 interface Arm { line: number; x: number; y: number; phase: number }
@@ -229,8 +255,13 @@ export function wake(f: Farm): number {
 }
 
 export function farm() {
-  const f: Farm = structuredClone(save.peek().farm ?? newFarm());
+  // A factory saved before there were achievements starts over: its beginning was a different one.
+  const kept = save.peek().farm;
+  const f: Farm = kept?.feats ? structuredClone(kept) : newFarm();
   const lv = f.levels;
+  const open = (i: number) => lv[i]! > 0 || f.shorn >= FEATS.find((a) => a.opens === i)!.at!;
+  /** One sheep at a time, until the belt is built. */
+  let byOne = !open(SHEEP);
   const wide = W > 760;
   const cols = wide ? 6 : 3;
   const cardH = wide ? 106 : 92;
@@ -241,8 +272,11 @@ export function farm() {
   S.night = 0;
   S.hover = true;
   S.swift = 9000;
-  S.floor = [shop - 16, shop - 3];
-  S.melt = 5;
+  const tidy = () => {
+    S.floor = [shop - 16, shop - 3];
+    S.melt = 5;
+  };
+  if (open(BLADE)) tidy(); // until then it may pile up
 
   let over = false;
   let lambs: Lamb[] = [];
@@ -260,10 +294,10 @@ export function farm() {
   const value = () => 2 ** lv[NAP]!;
   const lines = () => 1 + lv[LINE]!;
   const rowH = () => (shop - top) / lines();
-  const scale = () => Math.round(Math.min(0.85, rowH() / 262, W / 520) * 50) / 50;
+  const scale = () => byOne ? 1 : Math.round(Math.min(0.85, rowH() / 262, W / 520) * 50) / 50;
   const flow = () => 1.0 * 1.18 ** lv[SHEEP]!;
   const speed = () => Math.max(62, flow() * GAP * scale());
-  const rowY = (i: number) => top + rowH() * (i + 0.5) - 6 * scale();
+  const rowY = (i: number) => byOne ? Math.min(shop - 125, H * 0.6) : top + rowH() * (i + 0.5) - 6 * scale();
   S.blade = 25 + lv[BLADE]! * 7;
 
   const save_ = () => {
@@ -277,20 +311,21 @@ export function farm() {
   let rateAt: Piece | undefined;
   const count = () => {
     const now = String(Math.floor(f.wool));
-    if (now === shown || over) return;
+    if (now === shown || over || !f.shorn) return;
     shown = now;
     for (const p of counter) p.dead = true;
     counter = line(now, W / 2, 40, Math.min(56, (W - 120) / now.length / 0.86), {
       col: CREAM,
       onpop() {
         // Your own savings can be shorn too. Nobody said it was wise.
+        feat("self");
         f.wool = parseInt(counter.filter((p) => !p.dead).map((p) => p.o.ch).join("") || "0", 10);
       },
     });
   };
   const rate = () => {
     if (rateAt) rateAt.dead = true;
-    rateAt = f.rate >= 0.1 ? note(`毎秒 ${f.rate < 10 ? f.rate.toFixed(1) : Math.round(f.rate)}`, W / 2, 82, 22) : undefined;
+    rateAt = byOne ? (f.shorn ? note(`${f.shorn}匹`, W / 2, 82, 22) : undefined) : f.rate >= 0.1 ? note(`毎秒 ${f.rate < 10 ? f.rate.toFixed(1) : Math.round(f.rate)}`, W / 2, 82, 22) : undefined;
   };
 
   // ---- the shop ----
@@ -314,6 +349,7 @@ export function farm() {
       onpop() {
         price[i] = parseInt(tags[i]!.filter((p) => !p.dead).map((p) => p.o.ch).join("") || "0", 10);
         sound.sharpen(3);
+        feat("haggle");
       },
     });
   };
@@ -321,7 +357,7 @@ export function farm() {
     const ware = WARES[i]!;
     const [x, y, w] = spot(i);
     cards[i] = board(x, y, w, cardH, undefined, {
-      id: "card", live: true, nap: 0.1,
+      id: "card", live: true, nap: 0.04,
       draw(c) {
         const on = lit[i] || full(i);
         c.fillStyle = on ? "#8f4f2b" : "#5e4540";
@@ -379,21 +415,27 @@ export function farm() {
     shown = "";
     save_();
   };
-  WARES.forEach((ware, i) => {
+  const stock = (i: number) => {
+    const ware = WARES[i]!;
+    lit[i] = can(i);
     card(i);
     tag(i);
     const [x, y, w] = spot(i);
     S.buttons.push({ x: x - w / 2, y: y - cardH / 2, w, h: cardH, label: ware.name, ok: () => !over && !cards[i]?.dead, act: () => buy(i) });
-  });
+  };
+  WARES.forEach((_, i) => open(i) && stock(i));
 
   // ---- the factory floor ----
-  const floor = () => S.list.indexOf(cards.find((c) => c && !c.dead) ?? S.list.at(-1)!);
+  const floor = () => {
+    const c = cards.find((c) => c && !c.dead);
+    return c ? S.list.indexOf(c) : S.list.length;
+  };
   function layout() {
     for (const b of belts) b.dead = true;
     const s = scale();
     const h = 30 * s;
     const at = S.list.indexOf(S.fence.at(-1)!) + 1;
-    belts = Array.from({ length: lines() }, (_, i) => new Piece({
+    belts = Array.from({ length: byOne ? 0 : lines() }, (_, i) => new Piece({
       id: "belt", x: -14, y: rowY(i) + 116 * s, w: W + 28, h, cell: 5, nap: 0.05, len: 3, pop: 0.5,
       draw(c) {
         c.fillStyle = "#454d5a";
@@ -459,10 +501,12 @@ export function farm() {
     if (d) d.home = { x: W / 2, y: 40, t: 0, x0: d.sprite.x, y0: d.sprite.y, w: d.sprite.w, h: d.sprite.h, bend: rnd(-70, 70) };
     f.shorn++;
     if (l === giant) return finish(l);
+    if (f.shorn === 1) shown = "";
     // A hand is worth more than a machine, and a run of cuts more still.
     let v = value();
     if (byHand) {
-      combo = S.t - comboAt < 0.9 ? combo + 1 : 0;
+      combo = S.t - comboAt < 1.3 ? combo + 1 : 0;
+      if (combo >= 10) feat("combo");
       comboAt = S.t;
       v *= 1 + Math.min(combo, 8) * 0.5;
       sound.snip(combo);
@@ -479,7 +523,82 @@ export function farm() {
     }
     f.wool += v;
     earned += v;
+    if (byOne) {
+      l.launch(0.9);
+      lambs = lambs.filter((o) => o !== l);
+      after(0.1, () => byOne && spawn(0, W + 150));
+      count();
+      rate();
+    }
+    for (const a of FEATS) if (a.at !== undefined && f.shorn >= a.at) feat(a.id);
   };
+
+  // ---- achievements ----
+  const waiting: Feat[] = [];
+  let banner: Piece | undefined;
+  function feat(id: string) {
+    if (over || f.feats.includes(id)) return;
+    f.feats.push(id);
+    const a = FEATS.find((a) => a.id === id)!;
+    waiting.push(a);
+    if (a.opens !== undefined) unlock(a.opens);
+    if (!banner) announce();
+  }
+  function announce() {
+    const a = waiting.shift();
+    if (!a || over) return;
+    const w = Math.min(W - 40, 380);
+    const b = (banner = board(W / 2, 152, w, 96, "#c0271f", {
+      id: "feat", nap: 0, pop: 0.45,
+      draw(c) {
+        c.fillStyle = "#e2a72e";
+        c.beginPath();
+        c.roundRect(0, 0, w, 96, 16);
+        c.fill();
+        c.fillStyle = "#c0271f";
+        c.beginPath();
+        c.roundRect(6, 6, w - 12, 84, 11);
+        c.fill();
+        // A rosette of wool.
+        for (let i = 0; i < 9; i++) ball(c, "#e2c9a4", 50 + Math.cos(i * 0.7) * 19, 48 + Math.sin(i * 0.7) * 19, 11);
+        ball(c, "#fff5e2", 50, 48, 20);
+        c.textBaseline = "middle";
+        c.fillStyle = "#ffd84f";
+        c.font = `22px ${FONT}`;
+        c.fillText("実績解除", 88, 28);
+        c.fillStyle = CREAM;
+        c.font = `38px ${FONT}`;
+        c.fillText(a.name, 88, 64);
+        if (a.at === undefined) return;
+        c.textAlign = "right";
+        c.font = `22px ${FONT}`;
+        c.fillText(`${a.at}匹`, w - 20, 28);
+      },
+      onpop: () => feat("feat"),
+    }));
+    sound.fanfare();
+    S.kick = Math.max(S.kick, 1);
+    navigator.vibrate?.([20, 40, 20]);
+    for (let i = 0; i < 16; i++) tuft(W / 2 + rnd(-w / 2, w / 2), 150 + rnd(-40, 40), i % 2 ? [255, 216, 79] : [255, 245, 226], 1.2);
+    after(waiting.length ? 1.6 : 2.6, () => {
+      b.drop();
+      banner = undefined;
+      announce();
+    });
+  }
+  function unlock(i: number) {
+    if (i === BLADE) tidy();
+    if (i === SHEEP) {
+      // The field becomes a factory.
+      for (const l of lambs.splice(0)) l.launch(1);
+      byOne = false;
+      layout();
+      S.kick = 2;
+      sound.baa(0.6);
+    }
+    if (!cards[i]) stock(i);
+    save_();
+  }
 
   const spawn = (row: number, x = W + 170 * scale()) => {
     const s = scale();
@@ -490,7 +609,8 @@ export function farm() {
   };
   S.list.splice(floor(), 0, machine);
   // Someone to begin with.
-  for (let i = 0; i < lines(); i++) spawn(i, W * 0.56);
+  if (byOne) spawn(0, W + 150);
+  else for (let i = 0; i < lines(); i++) spawn(i, W * 0.56);
 
   // ---- the end ----
   const last = () => {
@@ -540,7 +660,8 @@ export function farm() {
     line("刈ったヒツジ", W / 2, H * 0.14, 34, { col: CREAM });
     line(n, W / 2, H * 0.31, big, { col: "#ff6a55" });
     line(clockwise(sec), W / 2, H * 0.5, 44, { col: CREAM });
-    line(first ? "いちばん速い" : `いちばんは${clockwise(best!)}`, W / 2, H * 0.6, 24, { col: "#ffd84f" });
+    line(first ? "いちばん速い" : `いちばんは${clockwise(best!)}`, W / 2, H * 0.59, 24, { col: "#ffd84f" });
+    line(`実績 ${f.feats.length}/${FEATS.length}`, W / 2, H * 0.66, 24, { col: CREAM });
     button("もう一回", W / 2, H * 0.88, 32, () => stagehand.go("farm"));
     const many = W > 700 ? 7 : 4;
     for (let i = 0; i < many; i++) {
@@ -564,10 +685,10 @@ export function farm() {
 
   S.tick = (dt) => {
     const v = over || giant || lv[ALL] ? 0 : speed();
-    for (const o of S.list) if (o instanceof Lamb) o.tick(dt, o === giant ? 0 : v);
+    for (const o of S.list) if (o instanceof Lamb) o.tick(dt, o === giant ? 0 : byOne ? Math.max(0, o.at.x - W / 2 - 14) * 10 : v);
     if (over) return;
     f.ms += S.real * 1000;
-    if (v) {
+    if (v && !byOne) {
       due.forEach((at, i) => {
         if (S.t < at) return;
         spawn(i);
@@ -621,7 +742,8 @@ export function farm() {
       n = p.cut(x, y, p.o.id === "card" ? 14 : r * 0.8);
       // The sky is wool as well, as it turns out.
       const w = Math.ceil(n * 0.02 * value());
-      if (p.o.id !== "card" && w) {
+      if (p.o.id === "sky" && n) feat("sky");
+      if (p.o.id !== "card" && w && f.shorn) {
         f.wool += w;
         earned += w;
       }

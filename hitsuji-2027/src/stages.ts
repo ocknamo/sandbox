@@ -6,7 +6,7 @@
  * Nothing is ever explained. The one hint is `S.itch`: what a stuck player
  * ought to shear starts to fidget after a while.
  */
-import { board, button, clock, cloud, line, note, pole, scenery } from "./parts";
+import { board, button, clock, cloud, line, note, pole, restart, scenery } from "./parts";
 import { Piece } from "./piece";
 import { Sheep } from "./sheep";
 import { farm } from "./farm";
@@ -323,6 +323,17 @@ function end() {
   S.itch = () => (S.t > 14 && !again ? live(digits)[0] : null);
 }
 
+/** Everything back to how it was, letters shorn off the title included. */
+function startOver() {
+  // Nothing may save itself again on the way out.
+  S.tick = S.bite = undefined;
+  S.hover = false;
+  S.queue = [];
+  S.buttons = [];
+  regrow();
+  go("title");
+}
+
 export function build(id: SceneId) {
   if (id === "title") {
     blade.life = 1;
@@ -334,4 +345,6 @@ export function build(id: SceneId) {
     farm();
   } else if (id === "end") end();
   else stages[id]!();
+  const { farm: kept, gone } = save.peek();
+  if (id === "farm" || (id === "title" && (kept || Object.keys(gone).length))) restart(startOver);
 }

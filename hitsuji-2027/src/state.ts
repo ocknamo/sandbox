@@ -11,6 +11,8 @@ export interface Farm {
   /** Purchases left until a haggled-over price tag is soft again. */
   steel: number[];
   shorn: number;
+  /** Achievements, by id. */
+  feats: string[];
   ms: number;
   /** Wool a second, lately. */
   rate: number;
@@ -58,8 +60,8 @@ export const isMuted = () => save.peek().quiet || isGone("speaker");
 /** Everything grows back. Only the choice of silence and the record are kept. */
 export function regrow() {
   ms = 0;
-  const { quiet, best, farm } = save.peek();
-  save.set({ ...fresh(), quiet, best, farm });
+  const { quiet, best } = save.peek();
+  save.set({ ...fresh(), quiet, best });
 }
 
 export function persist() {
