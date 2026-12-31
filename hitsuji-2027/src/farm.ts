@@ -17,7 +17,7 @@ import { board, button, line, note, scenery } from "./parts";
 import { Piece } from "./piece";
 import { Sheep, clipper, fleece } from "./sheep";
 import * as sound from "./sound";
-import { patch, save, type Farm } from "./state";
+import { finished, patch, save, type Farm } from "./state";
 import { stagehand } from "./stages";
 import { CREAM, FONT, H, INK, R, S, W, after, blade, clamp, debris, float, rnd, shaggy, tuft, type Ctx, type Sprite } from "./world";
 
@@ -661,7 +661,10 @@ export function farm() {
     const sec = f.ms / 1000;
     const { best } = save.peek();
     const first = best === null || sec < best;
-    patch({ farm: null, best: first ? sec : best });
+    const { top } = save.peek();
+    const last = { ms: Math.round(f.ms), sheep: f.shorn, feats: f.feats.length };
+    patch({ farm: null, best: first ? sec : best, last, top: top && top.ms <= last.ms ? top : last });
+    finished.set(true);
     const clockwise = (t: number) => `${Math.floor(t / 60)}分${Math.floor(t % 60)}秒`;
     const n = String(f.shorn);
     const big = Math.min((W * 0.86) / n.length / 0.86, 150);
@@ -690,6 +693,9 @@ export function farm() {
   }
   count();
   rate();
+
+  // Reloaded between buying it all and the last sheep: it still has to come.
+  if (lv[ALL]) last();
 
   S.tick = (dt) => {
     heap.tick(dt);

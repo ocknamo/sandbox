@@ -4,6 +4,8 @@
  * button.
  */
 import { effect, signal } from "@kanabun/core";
+import type { Run } from "./score";
+import type { SceneId } from "./world";
 
 export interface Farm {
   wool: number;
@@ -33,10 +35,13 @@ export interface Save {
   farm: Farm | null;
   /** Fastest finish, in seconds. */
   best: number | null;
+  /** The latest finish and the fastest one, for the ranking. */
+  last: Run | null;
+  top: Run | null;
 }
 
 const KEY = "hitsuji-kegari-2027";
-const fresh = (): Save => ({ stage: 1, gone: {}, sheep: 0, other: 0, ms: 0, done: false, quiet: false, farm: null, best: null });
+const fresh = (): Save => ({ stage: 1, gone: {}, sheep: 0, other: 0, ms: 0, done: false, quiet: false, farm: null, best: null, last: null, top: null });
 
 function load(): Save {
   try {
@@ -60,8 +65,8 @@ export const isMuted = () => save.peek().quiet || isGone("speaker");
 /** Everything grows back. Only the choice of silence and the record are kept. */
 export function regrow() {
   ms = 0;
-  const { quiet, best } = save.peek();
-  save.set({ ...fresh(), quiet, best });
+  const { quiet, best, last, top } = save.peek();
+  save.set({ ...fresh(), quiet, best, last, top });
 }
 
 export function persist() {
@@ -74,6 +79,10 @@ export function persist() {
     }
   });
 }
+
+/** Where the player is, and whether a run has just ended there. */
+export const scene = signal<SceneId | null>(null);
+export const finished = signal(false);
 
 /** The painted buttons that can be pressed now. One that has been shorn away is not among them. */
 export interface Action { label: string; run: () => void }

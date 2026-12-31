@@ -30,6 +30,21 @@ https://ocknamo.github.io/sandbox/hitsuji/
 
 </details>
 
+## ランキングと共有
+
+タイトルの「ランキング」か、最後の画面の「記録・共有」から開きます。ここだけは DOM で、刈れません。
+
+- **ランク** — かかった時間で S から D まで（[`src/score.ts`](src/score.ts)）
+- **ランキング** — サーバーは無く、Nostr のリレーに置いた記録を集めて並べます（[`src/nostr.ts`](src/nostr.ts)）。
+  1 人 1 件、kind 30078（NIP-78）の `d=hitsuji-kegari-2027` で、速い記録だけが上書きします
+- **ログイン** — [keytten](https://www.npmjs.com/package/keytten)。拡張機能、Nosskey、リモートサイナー、秘密鍵に対応。
+  秘密鍵を扱うのでバージョンを固定しています
+- **共有** — Nostr への投稿（ひとことを添えられます）と、結果のコピー
+
+記録は本人の端末が書くものなので、作り話は防げません。あり得ない値と、署名の合わないものだけ除きます。
+Nostr の部品は大きいので、開いたときに初めて読み込みます。ビルドが `kanabun build` でなく `bun build` なのは、
+そのための分割（`--splitting`）が要るからです。手元では `?relay=ws://localhost:…` で、つなぐリレーを差し替えられます。
+
 ## 仕組み
 
 - **[kanabun](https://github.com/ocknamo/kanabun)** — 画面の土台、セーブデータ（シグナル →
@@ -45,6 +60,9 @@ https://ocknamo.github.io/sandbox/hitsuji/
 | ファイル | 内容 |
 | --- | --- |
 | `src/heap.ts` | 積もる毛の山 |
+| `src/Board.tsx` | ランキングと共有の画面 |
+| `src/nostr.ts` | リレーとの通信、ログイン |
+| `src/score.ts` | 記録の形、ランク、共有する文章 |
 | `src/farm.ts` | 工場。品物と値段、流れる速さ、終わり方 |
 | `src/stages.ts` | タイトルと、最初の版の謎解き面 |
 | `src/parts.ts` | 文字、看板、雲、風景などの部品 |
