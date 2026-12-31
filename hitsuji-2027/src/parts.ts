@@ -169,7 +169,7 @@ export function restart(sure: () => void) {
   const p = add({
     id: "restart", loose: true, solid: true, top: true, x: 14, y: 14, w: 38, h: 38, nap: 0.08, len: 4,
     draw(c) {
-      c.fillStyle = CREAM;
+      c.fillStyle = "#ffd84f";
       c.beginPath();
       c.arc(19, 19, 19, 0, 7);
       c.fill();
