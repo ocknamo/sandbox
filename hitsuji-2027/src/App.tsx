@@ -7,6 +7,7 @@
  * Shear a painted button away and its real one goes too.
  */
 import { For, Show, css, effect, onCleanup, onMount, signal } from "@kanabun/core";
+import { Board } from "./Board";
 import { probe, start } from "./engine";
 import { TITLE } from "./stages";
 import { actions, focused, save } from "./state";
@@ -68,6 +69,7 @@ export function App() {
   onCleanup(() => stop?.());
 
   return (
+    <>
     <div class={page}>
       <canvas ref={(el: Element) => (fur = el as HTMLCanvasElement)} aria-hidden="true" />
       <canvas
@@ -86,5 +88,7 @@ export function App() {
         <p>メェ…</p>
       </Show>
     </div>
+    <Board />
+    </>
   );
 }

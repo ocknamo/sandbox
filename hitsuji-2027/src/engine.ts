@@ -5,7 +5,7 @@ import { backstage, curtainSprites, speaker } from "./parts";
 import { Piece } from "./piece";
 import { Head, Sheep, clipper, discs, oval, type Disc } from "./sheep";
 import * as sound from "./sound";
-import { actions, focused, isGone, patch, persist, save, tickClock, type Action } from "./state";
+import { actions, finished, focused, isGone, patch, persist, save, scene, tickClock, type Action } from "./state";
 import { build, gameOver, stagehand } from "./stages";
 import {
   CREAM, FONT, H, INK, S, W, attach, blade, bubbles, calm, canvas, debris, dpr, fitView, floats, fitWorld, g, newScene,
@@ -35,6 +35,8 @@ function raise(id: SceneId) {
   behind = backstage();
   build(id);
   speaker();
+  finished.set(false);
+  scene.set(id);
 }
 
 function go(id: SceneId) {
