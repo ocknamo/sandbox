@@ -167,8 +167,15 @@ export function clock(x: number, y: number, sec: number) {
 /** Tap to start over, once sure. */
 export function restart(sure: () => void) {
   const p = add({
-    id: "restart", loose: true, x: 14, y: 14, w: 38, h: 38, nap: 0.08, len: 4,
+    id: "restart", loose: true, solid: true, top: true, x: 14, y: 14, w: 38, h: 38, nap: 0.08, len: 4,
     draw(c) {
+      c.fillStyle = CREAM;
+      c.beginPath();
+      c.arc(19, 19, 19, 0, 7);
+      c.fill();
+      c.translate(19, 19);
+      c.scale(0.8, 0.8);
+      c.translate(-19, -19);
       c.strokeStyle = c.fillStyle = INK;
       c.lineWidth = 5;
       c.lineCap = "round";

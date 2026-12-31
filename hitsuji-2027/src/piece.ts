@@ -23,6 +23,8 @@ export interface PieceOpts {
   cell?: number;
   /** How long the hair stands on the GPU, 0 to 1. */
   nap?: number;
+  /** The clipper slides over it. */
+  solid?: boolean;
   /** Never buried. */
   top?: boolean;
   /** See Sprite.curl */
@@ -210,7 +212,7 @@ export class Piece {
 
   /** Take a bite, throwing up more or less `dust`. Returns how many cells came off. */
   cut(x: number, y: number, r: number, dust = 1) {
-    if (this.dead) return 0;
+    if (this.dead || this.o.solid) return 0;
     if (x + r < this.x - PAD || y + r < this.y - PAD || x - r > this.x + this.o.w + PAD || y - r > this.y + this.o.h + PAD) return 0;
     const n = this.wipe(x - this.x, y - this.y, r);
     if (!n) return 0;
