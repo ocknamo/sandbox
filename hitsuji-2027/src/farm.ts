@@ -12,6 +12,7 @@
  * Nobody mentions it, but the price tags are made of the same stuff as the
  * sheep: shear the 1 off 1200 and it costs 200.
  */
+import { Heap } from "./heap";
 import { board, button, line, note, scenery } from "./parts";
 import { Piece } from "./piece";
 import { Sheep, clipper, fleece } from "./sheep";
@@ -272,11 +273,17 @@ export function farm() {
   S.night = 0;
   S.hover = true;
   S.swift = 9000;
-  const tidy = () => {
-    S.floor = [shop - 16, shop - 3];
-    S.melt = 5;
+  // Everything shorn ends up in a heap that only ever grows. Loose bits sink into it.
+  const heap = new Heap(f.shorn);
+  S.floor = (x) => Math.min(heap.at(x) + rnd(0, 34), H - 4);
+  S.melt = 5;
+  /** Keep the heap in front of all but the news and the last sheep. */
+  const bury = () => {
+    const over = S.list.filter((i) => (i instanceof Piece && i.o.top) || (giant && (i === giant || i === giant.wool || i === giant.face)));
+    const last = S.list.length - over.length - 1;
+    if (S.list[last] === heap) return;
+    S.list = [...S.list.filter((i) => i !== heap && !over.includes(i)), heap, ...over];
   };
-  if (open(BLADE)) tidy(); // until then it may pile up
 
   let over = false;
   let lambs: Lamb[] = [];
@@ -500,6 +507,7 @@ export function farm() {
     const d = debris.at(-1);
     if (d) d.home = { x: W / 2, y: 40, t: 0, x0: d.sprite.x, y0: d.sprite.y, w: d.sprite.w, h: d.sprite.h, bend: rnd(-70, 70) };
     f.shorn++;
+    heap.add(l.at.x);
     if (l === giant) return finish(l);
     if (f.shorn === 1) shown = "";
     // A hand is worth more than a machine, and a run of cuts more still.
@@ -549,7 +557,7 @@ export function farm() {
     if (!a || over) return;
     const w = Math.min(W - 40, 380);
     const b = (banner = board(W / 2, 152, w, 96, "#c0271f", {
-      id: "feat", nap: 0, pop: 0.45,
+      id: "feat", top: true, nap: 0, pop: 0.45,
       draw(c) {
         c.fillStyle = "#e2a72e";
         c.beginPath();
@@ -587,7 +595,6 @@ export function farm() {
     });
   }
   function unlock(i: number) {
-    if (i === BLADE) tidy();
     if (i === SHEEP) {
       // The field becomes a factory.
       for (const l of lambs.splice(0)) l.launch(1);
@@ -630,7 +637,7 @@ export function farm() {
   const finish = (l: Lamb) => {
     over = true;
     S.hover = false;
-    S.floor = [H * 1.05, H * 1.1];
+    S.floor = () => H * 1.1;
     S.mode = "clear";
     S.stop = 0.32;
     S.kick = 3;
@@ -639,6 +646,7 @@ export function farm() {
     // The last stroke takes everything with it.
     after(0.05, () => {
       l.launch(1.4);
+      heap.drop();
       for (const p of S.list) if (p instanceof Piece && p.o.id !== "wool" && p.o.id !== "speaker") p.drop();
       for (let i = 0; i < 90; i++) tuft(rnd(W), rnd(H * 0.8), [255, 240, 214], 1.5);
       S.fence = [];
@@ -684,6 +692,8 @@ export function farm() {
   rate();
 
   S.tick = (dt) => {
+    heap.tick(dt);
+    if (!over) bury();
     const v = over || giant || lv[ALL] ? 0 : speed();
     for (const o of S.list) if (o instanceof Lamb) o.tick(dt, o === giant ? 0 : byOne ? Math.max(0, o.at.x - W / 2 - 14) * 10 : v);
     if (over) return;

@@ -71,6 +71,8 @@ export interface Sprite {
   rot: number;
   /** How long its hair stands, 0 to 1. */
   fur: number;
+  /** Wool: it grows real locks, of this size. 1 is right for a full-size sheep. */
+  curl?: number;
   /** Goes dark when the sun has been shorn. */
   dim: boolean;
 }
@@ -131,8 +133,8 @@ export interface Scene {
   /** Seconds the world holds still, and how hard it is being shaken. */
   stop: number;
   kick: number;
-  /** Where clippings land, and how fast they melt away once there. */
-  floor?: [number, number];
+  /** Where a clipping at x lands, and how fast it sinks in once there. */
+  floor?: (x: number) => number;
   melt?: number;
   /** Real seconds in this frame, whatever `stop` does to the rest. */
   real: number;

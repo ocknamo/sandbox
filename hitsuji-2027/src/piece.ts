@@ -23,6 +23,10 @@ export interface PieceOpts {
   cell?: number;
   /** How long the hair stands on the GPU, 0 to 1. */
   nap?: number;
+  /** Never buried. */
+  top?: boolean;
+  /** See Sprite.curl */
+  curl?: number;
   /** Without a GPU: hairs per cell, their length and lie. */
   fur?: number;
   len?: number;
@@ -241,7 +245,7 @@ export class Piece {
     const [x, y] = this.mid;
     const fidget = S.itch && S.t % 2.2 < 0.55 && S.itch() === this;
     return {
-      cv: this.cv, v: this.v, w: this.w, h: this.h, fur: this.o.nap ?? 0.15,
+      cv: this.cv, v: this.v, w: this.w, h: this.h, fur: this.o.nap ?? 0.15, curl: this.o.curl,
       x: x - this.o.w / 2 - PAD + this.w / 2, y: y - this.o.h / 2 - PAD + this.h / 2,
       rot: fidget ? Math.sin(S.t * 38) * 0.1 : 0,
       dim: !this.o.loose && !this.o.ov,

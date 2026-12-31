@@ -102,7 +102,7 @@ export function cloud(x: number, y: number, s: number, onpop?: () => void) {
   const h = 92 * s;
   const puffs: Disc[] = [[38, 60, 28], [72, 42, 36], [112, 38, 34], [150, 58, 30], [95, 64, 28]];
   return add({
-    id: "cloud", x: x - w / 2, y: y - h / 2, w, h, cell: 6, nap: 0.85, fur: 1.5, len: 7, pop: 0.62, onpop,
+    id: "cloud", x: x - w / 2, y: y - h / 2, w, h, cell: 6, nap: 0.9, curl: 1, fur: 1.5, len: 7, pop: 0.62, onpop,
     draw(c) {
       c.scale(s, s);
       discs(c, "#f2b9a4", puffs);
@@ -201,6 +201,7 @@ export function restart(sure: () => void) {
       });
       button("やめる", W / 2 + 70, y + 38, 27, close);
       asking = S.list.slice(items).filter((i) => i instanceof Piece);
+      for (const p of asking) p.o.top = true;
       answers = S.buttons.slice(buttons);
     },
   });
@@ -263,7 +264,7 @@ export function scenery(o: { fence?: boolean; sun?: [x: number, y: number]; /** 
   const r = 58;
   const [sx, sy] = o.sun ?? [0.78, 0.4];
   lasting({
-    id: "sun", x: W * sx - r, y: hz * sy - r, w: r * 2, h: r * 2, cell: 6, nap: 0.7, fur: 2, len: 9, pop: 0.55,
+    id: "sun", x: W * sx - r, y: hz * sy - r, w: r * 2, h: r * 2, cell: 6, nap: 0.7, curl: 1, fur: 2, len: 9, pop: 0.55,
     draw(c) {
       c.fillStyle = "#ffe9b0";
       oval(c, r, r, r, r);
@@ -301,7 +302,7 @@ export function scenery(o: { fence?: boolean; sun?: [x: number, y: number]; /** 
 
   const gh = H - hz + 40;
   S.ground = add({
-    id: "ground", x: -2, y: hz - 26, w: W + 4, h: gh, cell: 9, nap: 0.6, fur: 2.4, len: 13, flow: -1.5, pop: 9, drag: 1.6,
+    id: "ground", x: -2, y: hz - 26, w: W + 4, h: gh, cell: 9, nap: 0.55, fur: 2.4, len: 13, flow: -1.5, pop: 9, drag: 1.6,
     draw(c) {
       const hill = (y: number, a: number, col: string) => {
         c.fillStyle = col;
@@ -385,7 +386,7 @@ export function curtainSprites(q: number): Sprite[] {
   for (let y = -10, row = 0; y < H + st; y += st * 0.8, row++) {
     for (let x = (row % 2) * (st / 2) - 10; x < W + st; x += st) {
       const z = clamp(q * 1.7 - (Math.hypot(x - W / 2, y - H / 2) / Math.hypot(W, H)) * 0.9, 0, 1);
-      if (z > 0) out.push({ cv: puff, v: 1, x, y, w: z * st * 1.6, h: z * st * 1.6, rot: x + y, fur: 0.9 * z, dim: true });
+      if (z > 0) out.push({ cv: puff, v: 1, x, y, w: z * st * 1.6, h: z * st * 1.6, rot: 0, curl: 1.7, fur: 0.9 * z, dim: true });
     }
   }
   return out;

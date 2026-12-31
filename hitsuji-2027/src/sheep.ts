@@ -2,7 +2,7 @@
 import { Piece, type PieceOpts } from "./piece";
 import { baa } from "./sound";
 import { patch, save } from "./state";
-import { CREAM, R, S, TAU, blade, clamp, rnd, say, type Ctx, type Sprite } from "./world";
+import { CREAM, R, S, TAU, blade, clamp, rnd, say, shaggy, type Ctx, type Sprite } from "./world";
 
 export const oval = (c: Ctx, x: number, y: number, a: number, b: number, rot = 0) => {
   c.beginPath();
@@ -48,9 +48,9 @@ export function clipper(c: Ctx, col = "#d3312b", dark = "#98201f", wide = 17) {
 
 /** Half width, half height, colour, shade, nap. Outermost last. */
 const LAYERS: [number, number, string, string, number][] = [
-  [108, 74, "#e6c793", "#c0925d", 0.5],
-  [127, 90, "#f3ddb4", "#d2ae7a", 0.72],
-  [148, 108, "#fff5e2", "#e2c9a4", 1],
+  [108, 74, "#ecd9b5", "#cbaa7b", 0.6],
+  [127, 90, "#fbf0da", "#dcc49c", 0.86],
+  [148, 108, "#fffaf0", "#e6d4b6", 1],
 ];
 
 /** A fleece, centred on its group. */
@@ -59,7 +59,7 @@ export function fleece(n: number, s: number): PieceOpts {
   const w = (a * 2 + 20) * s;
   const h = (b * 2 + 20) * s;
   return {
-    id: "wool", x: -w / 2, y: -h / 2 - 6 * s, w, h, cell: s > 1.3 ? 9 : s < 0.5 ? 4 : 6, nap: nap * Math.min(1, 0.4 + s * 0.6),
+    id: "wool", curl: s, x: -w / 2, y: -h / 2 - 6 * s, w, h, cell: s > 1.3 ? 9 : s < 0.5 ? 4 : 6, nap: nap * Math.min(1, 0.4 + s * 0.6),
     fur: 2, len: 9 * s + 2, pop: 0.8, wool: true, drag: 4,
     draw(c) {
       c.translate(w / 2, h / 2);
@@ -76,6 +76,7 @@ export function fleece(n: number, s: number): PieceOpts {
       c.clip();
       discs(c, col, rim.map(([x, y, r]) => [x - 5, y - 13, r]));
       oval(c, -5, -12, a - 12, b - 12);
+      if (shaggy) return; // the GPU curls it better than a pen
       c.strokeStyle = shade;
       c.lineWidth = 3.5;
       c.lineCap = "round";
