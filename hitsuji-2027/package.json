@@ -1,0 +1,19 @@
+{
+  "name": "hitsuji-2027",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "kanabun dev",
+    "build": "rm -rf ../docs/hitsuji && kanabun build index.html --outdir ../docs/hitsuji --no-sourcemap && rm -f ../docs/hitsuji/*.map",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kanabun/core": "^0.0.1"
+  },
+  "devDependencies": {
+    "@kanabun/cli": "^0.0.1",
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}
