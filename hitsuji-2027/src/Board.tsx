@@ -47,12 +47,23 @@ const look = css`
     font-size: 13px;
   }
   .open.done {
+    /* Right above もう一回, and louder than it. */
     right: auto;
     bottom: auto;
     left: 50%;
-    top: calc(10px + env(safe-area-inset-top));
-    translate: -50%;
-    font-size: 16px;
+    top: 76.5%;
+    translate: -50% -50%;
+    padding: 0.5em 1.2em;
+    font-size: min(25px, 4.3vh);
+    white-space: nowrap;
+    color: #fff3dc;
+    background: #d5352b;
+    border: 4px solid #ffd84f;
+    border-radius: 18px;
+    box-shadow: 0 5px 0 #7d1a14;
+  }
+  .open.done:hover {
+    background: #e8473c;
   }
   .veil {
     position: absolute;

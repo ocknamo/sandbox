@@ -668,15 +668,16 @@ export function farm() {
     const clockwise = (t: number) => `${Math.floor(t / 60)}分${Math.floor(t % 60)}秒`;
     const n = String(f.shorn);
     const big = Math.min((W * 0.86) / n.length / 0.86, 150);
-    line("刈ったヒツジ", W / 2, H * 0.14, 34, { col: CREAM });
-    line(n, W / 2, H * 0.31, big, { col: "#ff6a55" });
-    line(clockwise(sec), W / 2, H * 0.5, 44, { col: CREAM });
-    line(first ? "いちばん速い" : `いちばんは${clockwise(best!)}`, W / 2, H * 0.59, 24, { col: "#ffd84f" });
-    line(`実績 ${f.feats.length}/${FEATS.length}`, W / 2, H * 0.66, 24, { col: CREAM });
-    button("もう一回", W / 2, H * 0.88, 32, () => stagehand.go("farm"));
+    line("刈ったヒツジ", W / 2, H * 0.1, 34, { col: CREAM });
+    line(n, W / 2, H * 0.25, big, { col: "#ff6a55" });
+    line(clockwise(sec), W / 2, H * 0.415, 44, { col: CREAM });
+    line(first ? "いちばん速い" : `いちばんは${clockwise(best!)}`, W / 2, H * 0.495, 24, { col: "#ffd84f" });
+    line(`実績 ${f.feats.length}/${FEATS.length}`, W / 2, H * 0.555, 24, { col: CREAM });
+    // Board.tsx puts its button at 0.765.
+    button("もう一回", W / 2, H * 0.89, 32, () => stagehand.go("farm"));
     const many = W > 700 ? 7 : 4;
     for (let i = 0; i < many; i++) {
-      const b = new Lamb((W * (i + 0.5)) / many + 8, H * 0.74, 0.27, 1, () => {});
+      const b = new Lamb((W * (i + 0.5)) / many + 8, H * 0.64, 0.27, 1, () => {});
       b.bald = true;
       S.list.unshift(b, b.face);
     }
