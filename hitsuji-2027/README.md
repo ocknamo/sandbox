@@ -36,7 +36,9 @@ https://ocknamo.github.io/sandbox/hitsuji/
 
 - **ランク** — かかった時間で S から D まで（[`src/score.ts`](src/score.ts)）
 - **ランキング** — サーバーは無く、Nostr のリレーに置いた記録を集めて並べます（[`src/nostr.ts`](src/nostr.ts)）。
-  1 人 1 件、kind 30078（NIP-78）の `d=hitsuji-kegari-2027` で、速い記録だけが上書きします
+  1 人 1 件、kind 30762 で、速い記録だけが上書きします。
+  NIP には無い番号ですが、ゲームのスコアを集める [Gamestr](https://gamestr.io/developers) が使っていて、タグもその書き方に合わせています。
+  `score` はミリ秒で、小さいほど上です
 - **ログイン** — [keytten](https://www.npmjs.com/package/keytten)。拡張機能、Nosskey、リモートサイナー、秘密鍵に対応。
   秘密鍵を扱うのでバージョンを固定しています。
   ログインすると自己ベストが登録され、その後はクリアするたびに自動で登録します

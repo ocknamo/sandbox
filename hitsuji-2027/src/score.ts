@@ -24,15 +24,9 @@ export const boast = (r: Run) =>
   `「${TAG}」ランク${rankOf(r.ms)}\n${clock(r.ms)} / ${r.sheep}匹 / 実績${r.feats}/${FEAT_COUNT}\n#${TAG}\n${URL_}`;
 
 /** A run somebody else says they had. Anyone can write to a relay, so it may be anything. */
-export function parseRun(content: string): Run | null {
-  let r: Partial<Record<keyof Run, unknown>> | null;
-  try {
-    r = JSON.parse(content);
-  } catch {
-    return null;
-  }
-  const whole = (v: unknown, from: number, to: number): v is number => Number.isSafeInteger(v) && (v as number) >= from && (v as number) <= to;
+export function parseRun(...said: (string | undefined)[]): Run | null {
+  const [ms, sheep, feats] = said.map((v) => (v && /^\d{1,15}$/.test(v) ? Number(v) : NaN));
+  const within = (v: number, from: number, to: number) => v >= from && v <= to;
   // The last sheep costs 1000 others, which no hand does in a minute.
-  if (!r || !whole(r.ms, 60_000, 3.2e10) || !whole(r.sheep, 1000, 1e9) || !whole(r.feats, 0, FEAT_COUNT)) return null;
-  return { ms: r.ms, sheep: r.sheep, feats: r.feats };
+  return within(ms, 60_000, 3.2e10) && within(sheep, 1000, 1e9) && within(feats, 0, FEAT_COUNT) ? { ms, sheep, feats } : null;
 }

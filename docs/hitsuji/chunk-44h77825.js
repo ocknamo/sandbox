@@ -1,4 +1,4 @@
-import{l,o,w}from"./chunk-zqde5r15.js";var r=l('<span class="skeleton svelte-xetv0s" aria-hidden="true"></span>'),v={hash:"svelte-xetv0s",code:`.skeleton.svelte-xetv0s {display:inline-block;width:100%;height:100%;vertical-align:middle;background:var(--line);border-radius:inherit;
+import{l,o,w}from"./chunk-8qdwd668.js";var r=l('<span class="skeleton svelte-xetv0s" aria-hidden="true"></span>'),v={hash:"svelte-xetv0s",code:`.skeleton.svelte-xetv0s {display:inline-block;width:100%;height:100%;vertical-align:middle;background:var(--line);border-radius:inherit;
         animation:
             svelte-xetv0s-appear 200ms ease-out 200ms backwards,
             svelte-xetv0s-pulse 1200ms ease-in-out 400ms infinite alternate;}
