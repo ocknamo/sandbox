@@ -5,7 +5,7 @@
 import { For, Show, computed, css, effect, onCleanup, onMount, signal } from "@kanabun/core";
 import type * as Nostr from "./nostr";
 import { FEAT_COUNT, boast, clock, rankOf, type Run } from "./score";
-import { finished, save, scene } from "./state";
+import { finished, patch, save, scene } from "./state";
 
 const SHOWN = 100;
 
@@ -64,6 +64,20 @@ const look = css`
   }
   .open.done:hover {
     background: #e8473c;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: calc(8px + env(safe-area-inset-top));
+    translate: -50%;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 6px 14px;
+    background: #ffe9a6;
+    border-radius: 10px;
+    font-size: 14px;
   }
   .veil {
     position: absolute;
@@ -212,9 +226,98 @@ const look = css`
 type Net = typeof Nostr;
 interface Line { place: number; who: Nostr.Entry; me: boolean; name: string; picture?: string }
 
+// ---- the account and its record: one for the page, whether the panel is open or not ----
+
+let net: Net | undefined;
+const entries = signal<Nostr.Entry[] | null>(null);
+/** What this page has registered: a relay asked just before may not have it yet. */
+let mine: Nostr.Entry | undefined;
+const withMine = (list: Nostr.Entry[]) => (mine ? net!.sorted([...list.filter((e) => e.pubkey !== mine!.pubkey), mine]) : list);
+const names = signal<Map<string, Nostr.Profile>>(new Map());
+const pubkey = signal("");
+const busy = signal(false);
+const said = signal("");
+const bad = signal("");
+const registered = () => !!pubkey() && save().top?.by === pubkey();
+
+const load = async () => (net ??= await import("./nostr"));
+const name = async (pubkeys: string[]) => {
+  names.set(new Map(await net!.profiles(pubkeys)));
+};
+const session = async () => (await load()).login((p) => {
+  pubkey.set(p);
+  if (p) void name([p]).catch(() => {});
+});
+/** Checked without loading anything, for those who never logged in. */
+const hasLogin = () => {
+  try {
+    return Object.keys(localStorage).some((k) => k.startsWith("hitsuji:keytten:"));
+  } catch {
+    return false;
+  }
+};
+
+/** Runs one thing at a time, and says how it went. */
+async function attempt(job: () => Promise<string>) {
+  if (busy.peek()) return;
+  busy.set(true);
+  said.set("");
+  bad.set("");
+  try {
+    said.set(await job());
+  } catch (e) {
+    bad.set(net ? net.reason(e) : "読み込めませんでした。通信を確かめてください。");
+  } finally {
+    busy.set(false);
+  }
+}
+
+/** Puts the best run in the ranking, if it is not there yet. */
+async function record(me: string) {
+  const { top } = save.peek();
+  if (!top || top.by === me) return "";
+  const { said, entry } = await net!.enter(top, me);
+  if (save.peek().top === top) patch({ top: { ...top, by: me } });
+  mine = entry;
+  if (entries.peek()) entries.set(withMine(entries.peek()!));
+  return said;
+}
+
+/**
+ * For whoever is logged in already: no dialogs of ours, and nothing if the key
+ * is locked. A run that is in the ranking for one account does not go in again
+ * for the next one just because that one is used now.
+ */
+const recordQuietly = () => attempt(async () => {
+  const keytten = await session();
+  await keytten.restore();
+  const me = keytten.session.value.pubkey;
+  return me && !save.peek().top?.by ? record(me) : "";
+});
+
+/** The account to sign with, after a login if there is none. Null when that was called off. */
+async function account() {
+  const keytten = await session();
+  await keytten.restore();
+  if (!keytten.session.value.isAuthenticated) await keytten.open();
+  return keytten.session.value.pubkey || null;
+}
+const enter = () => attempt(async () => {
+  const me = await account();
+  return me ? (await record(me)) || "ログインしました。" : "";
+});
+
 export function Board() {
   const open = signal(false);
   const offered = () => finished() || scene() === "title";
+  effect(() => {
+    if (finished()) {
+      if (hasLogin()) void recordQuietly();
+    } else if (!busy.peek()) {
+      said.set("");
+      bad.set("");
+    }
+  });
 
   return (
     <div class={look}>
@@ -222,6 +325,9 @@ export function Board() {
         <button type="button" class={() => (finished() ? "open done" : "open")} onClick={() => open.set(true)}>
           {() => (finished() ? "記録・共有" : "ランキング")}
         </button>
+      </Show>
+      <Show when={() => finished() && !open() && (said() || bad())}>
+        <p class="toast" role="status">{() => said() || `ランキングに登録できませんでした。${bad()}`}</p>
       </Show>
       <Show when={open}>
         {/* A function, so that it is made only when it is shown. */}
@@ -232,17 +338,10 @@ export function Board() {
 }
 
 function Panel(props: { close: () => void }) {
-  let net: Net | undefined;
   let gone = false;
   const { last, top } = save.peek();
   /** After a finish it is about that run; from the title, about the best one. */
   const run: Run | null = finished.peek() ? last : (top ?? last);
-  const entries = signal<Nostr.Entry[] | null>(null);
-  const names = signal<Map<string, Nostr.Profile>>(new Map());
-  const pubkey = signal("");
-  const busy = signal(false);
-  const said = signal("");
-  const bad = signal("");
   const trouble = signal("");
   /** Anything the player wants to say. It goes above the result. */
   const word = signal("");
@@ -257,21 +356,11 @@ function Panel(props: { close: () => void }) {
     return all.filter((l) => l.place <= SHOWN || l.me);
   });
 
-  const load = async () => (net ??= await import("./nostr"));
-  const name = async (pubkeys: string[]) => {
-    const found = await net!.profiles(pubkeys);
-    if (!gone) names.set(new Map(found));
-  };
-  const session = async () => (await load()).login((p) => {
-    pubkey.set(p);
-    if (p) void name([p]).catch(() => {});
-  });
-
   async function refresh() {
     trouble.set("");
     entries.set(null);
     try {
-      const list = await (await load()).ranking();
+      const list = withMine(await (await load()).ranking());
       if (gone) return;
       entries.set(list);
       void name(list.slice(0, SHOWN).map((e) => e.pubkey)).catch(() => {});
@@ -280,41 +369,11 @@ function Panel(props: { close: () => void }) {
     }
   }
 
-  /** Runs one thing at a time, and says how it went. */
-  async function attempt(job: () => Promise<string>) {
-    if (busy.peek()) return;
-    busy.set(true);
-    said.set("");
-    bad.set("");
-    try {
-      said.set(await job());
-    } catch (e) {
-      bad.set(net ? net.reason(e) : "読み込めませんでした。通信を確かめてください。");
-    } finally {
-      busy.set(false);
-    }
-  }
-  /** The account to sign with, after a login if there is none. Null when that was called off. */
-  async function account() {
-    const keytten = await session();
-    await keytten.restore();
-    if (!keytten.session.value.isAuthenticated) await keytten.open();
-    return keytten.session.value.pubkey || null;
-  }
-
-  const enter = () => attempt(async () => {
-    const best = save.peek().top ?? run!;
-    const me = await account();
-    if (!me) return "";
-    const { said, entry } = await net!.enter(best, me);
-    const others = (entries.peek() ?? []).filter((e) => e.pubkey !== me);
-    if (entries.peek()) entries.set(net!.sorted([...others, entry]));
-    void name([me]).catch(() => {});
-    return said;
-  });
   const post = () => attempt(async () => {
     const me = await account();
-    return me ? net!.post([word.peek().trim(), boast(run!)].filter(Boolean).join("\n\n"), me) : "";
+    if (!me) return "";
+    const posted = await net!.post([word.peek().trim(), boast(run!)].filter(Boolean).join("\n\n"), me);
+    return [posted, save.peek().top?.by ? "" : await record(me)].filter(Boolean).join(" ");
   });
   const copy = () => attempt(async () => {
     await navigator.clipboard.writeText(boast(run!)).catch(() => {
@@ -336,7 +395,7 @@ function Panel(props: { close: () => void }) {
     panel?.focus();
     addEventListener("keydown", key);
     void refresh();
-    if (Object.keys(localStorage).some((k) => k.startsWith("hitsuji:keytten:"))) void session().then((k) => k.restore()).catch(() => {});
+    if (hasLogin()) void recordQuietly();
   });
   onCleanup(() => {
     gone = true;
@@ -373,7 +432,10 @@ function Panel(props: { close: () => void }) {
                   ひとこと（なくてもOK）
                   <textarea rows={2} maxlength={500} onInput={(e: Event) => word.set((e.target as HTMLTextAreaElement).value)} />
                 </label>
+                <div class="row">
                 <button type="button" disabled={busy} onClick={post}>Nostrに投稿</button>
+                <Show when={() => !pubkey()}><span class="small">ログインすると、ランキングにも登録されます</span></Show>
+              </div>
               </section>
             </>
           )}
@@ -387,16 +449,20 @@ function Panel(props: { close: () => void }) {
               return all ? `${all.length}人${mine >= 0 ? `中 ${mine + 1}位` : ""}` : "";
             }}</span>
           </div>
-          <Show when={() => run} fallback={<p class="small">最後まで遊ぶと登録できます。</p>}>
-            <div class="row">
-              <button type="button" disabled={busy} onClick={enter}>自己ベストを登録</button>
-              <span class="small">名前と記録が公開されます</span>
-            </div>
+          <Show when={() => !pubkey()}>
+            <button type="button" disabled={busy} onClick={enter}>Nostrでログイン</button>
+            <p class="small">
+              {top ? "ログインすると、ランキングにも登録されます。" : "ログインしておくと、クリアしたときにランキングにも登録されます。"}
+              名前と記録が公開されます。
+            </p>
+          </Show>
+          <Show when={() => pubkey() && save().top && !registered()}>
+            <button type="button" disabled={busy} onClick={enter}>ランキングに登録</button>
           </Show>
           <Show when={() => pubkey()}>
             {() => (
               <div class="row small">
-                {() => `${names().get(pubkey())?.name ?? `${net!.npub(pubkey()).slice(0, 12)}…`} でログイン中`}
+                {() => `${names().get(pubkey())?.name ?? `${net!.npub(pubkey()).slice(0, 12)}…`} でログイン中${registered() ? "（登録済み）" : ""}`}
                 <button type="button" class="plain" disabled={busy} onClick={() => attempt(async () => { await (await session()).openAccount(); return ""; })}>アカウント</button>
               </div>
             )}

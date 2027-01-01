@@ -1,2 +1,0 @@
-import{a,t,b,u,e,Tn,_,l,ue,o,y,w,f,R}from"./chunk-bcw3mwq2.js";var p=l('<img alt="" referrerpolicy="no-referrer" class="svelte-8xmymh"/>'),g={hash:"svelte-8xmymh",code:"img.svelte-8xmymh {display:block;width:100%;height:100%;object-fit:cover;}"};function ge(r,i){w(r,g);let m=a(void 0);var n=ue(),v=b(n),h=(s)=>{var c=p();u(()=>f(c,"src",i.picture)),_("error",c,()=>{t(m,i.picture,!0)}),Tn(c),o(s,c)},d=(s)=>{R(s,{name:"user"})};y(v,(s)=>{if(i.picture&&i.picture!==e(m))s(h);else s(d,-1)}),o(r,n)}function de(r){return`${r.slice(0,12)}…${r.slice(-6)}`}
-export{ge,de};

@@ -136,7 +136,7 @@ export async function enter(run: Run, pubkey: string) {
     kind: KIND, created_at: at, content: JSON.stringify({ ms, sheep, feats }),
     tags: [["d", D], ["alt", `${TAG}の記録`], ["r", URL_]],
   });
-  return { said: `登録しました。${said}`, entry: { ms, sheep, feats, pubkey, at } };
+  return { said: `ランキングに登録しました。${said}`, entry: { ms, sheep, feats, pubkey, at } };
 }
 
 /** An ordinary note. It also goes where the author's followers look (NIP-65). */
