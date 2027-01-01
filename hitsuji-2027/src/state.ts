@@ -35,9 +35,9 @@ export interface Save {
   farm: Farm | null;
   /** Fastest finish, in seconds. */
   best: number | null;
-  /** The latest finish and the fastest one, for the ranking. */
+  /** The latest finish, and the fastest one with the account it is in the ranking for. */
   last: Run | null;
-  top: Run | null;
+  top: (Run & { by?: string }) | null;
 }
 
 const KEY = "hitsuji-kegari-2027";

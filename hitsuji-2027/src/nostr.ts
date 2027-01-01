@@ -1,9 +1,13 @@
 /**
  * The ranking, kept on Nostr relays, and the login to write to it.
  *
- * Everyone has one record: an addressable event (NIP-78, kind 30078) that a
- * faster run replaces. The ranking is all of them, sorted here. There is no
- * server, so nothing stops a made-up record but the signature under it.
+ * Everyone has one record: an addressable event that a faster run replaces. The
+ * ranking is all of them, sorted here. There is no server, so nothing stops a
+ * made-up record but the signature under it.
+ *
+ * Kind 30762 is in no NIP. It is what Gamestr (https://gamestr.io/developers)
+ * collects game scores from, and the tags are the ones it documents for scores
+ * that players sign themselves. NIP-78 is for data only its author should see.
  *
  * Heavy, and only for those who open the ranking: import it dynamically.
  */
@@ -13,8 +17,10 @@ import { npubEncode } from "nostr-tools/nip19";
 import { SimplePool } from "nostr-tools/pool";
 import { TAG, URL_, parseRun, type Run } from "./score";
 
-const KIND = 30078;
-const D = "hitsuji-kegari-2027";
+const KIND = 30762;
+const GAME = "hitsuji-kegari-2027";
+const idOf = (pubkey: string) => `${GAME}:${pubkey}:default`;
+const tag = (e: Event, name: string) => e.tags.find(([k]) => k === name)?.[1];
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 /** For tests: `?relay=ws://localhost:…`, on this machine only. */
 const only = LOCAL ? new URLSearchParams(location.search).get("relay") : null;
@@ -44,11 +50,11 @@ async function connected() {
 
 async function records(authors?: string[]): Promise<Entry[]> {
   await connected();
-  const events = await pool.querySync(RELAYS, { kinds: [KIND], "#d": [D], ...(authors ? { authors } : {}), limit: 500 }, { maxWait: WAIT });
+  const events = await pool.querySync(RELAYS, { kinds: [KIND], "#i": [URL_], ...(authors ? { authors } : {}), limit: 500 }, { maxWait: WAIT });
   const soon = Date.now() / 1000 + 600;
-  const mine = events.filter((e) => e.kind === KIND && e.created_at < soon && e.tags.some(([k, v]) => k === "d" && v === D));
+  const mine = events.filter((e) => e.kind === KIND && e.created_at < soon && tag(e, "d") === idOf(e.pubkey) && tag(e, "game") === GAME);
   return [...newest(mine).values()].flatMap((e) => {
-    const run = parseRun(e.content);
+    const run = parseRun(tag(e, "score"), tag(e, "sheep"), tag(e, "feats"));
     return run ? [{ ...run, pubkey: e.pubkey, at: e.created_at }] : [];
   });
 }
@@ -133,10 +139,14 @@ export async function enter(run: Run, pubkey: string) {
   const at = Math.max(now(), (old?.at ?? 0) + 1);
   const { ms, sheep, feats } = run;
   const said = await send(RELAYS, {
-    kind: KIND, created_at: at, content: JSON.stringify({ ms, sheep, feats }),
-    tags: [["d", D], ["alt", `${TAG}の記録`], ["r", URL_]],
+    kind: KIND, created_at: at, content: "",
+    tags: [
+      ["d", idOf(pubkey)], ["game", GAME], ["i", URL_], ["k", "web"], ["p", pubkey], ["state", "active"],
+      ["score", String(ms)], ["duration", String(Math.floor(ms / 1000))], ["sheep", String(sheep)], ["feats", String(feats)],
+      ["alt", `${TAG}の記録`],
+    ],
   });
-  return { said: `登録しました。${said}`, entry: { ms, sheep, feats, pubkey, at } };
+  return { said: `ランキングに登録しました。${said}`, entry: { ms, sheep, feats, pubkey, at } };
 }
 
 /** An ordinary note. It also goes where the author's followers look (NIP-65). */
